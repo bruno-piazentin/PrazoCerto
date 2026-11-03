@@ -1,0 +1,122 @@
+# Cadastro de Produtos — Integração ERP RP Info
+
+Aplicação local que sincroniza o cadastro de produtos do ERP (API RP Info) e exibe na tela **Cadastro de Produtos**.
+
+Não precisa instalar nada: o backend é PowerShell 5.1 (nativo do Windows) e a tela é HTML/JS puro.
+
+## Como usar
+
+1. Dê dois cliques em `iniciar.bat` (o navegador abre em http://localhost:8080).
+2. Escolha a unidade e clique em **Sincronizar**.
+3. Pesquise, filtre, ordene, exporte CSV ou clique num produto para ver o detalhe completo, consultado ao vivo no ERP.
+
+## Configuração (`config.json`)
+
+O `config.json` tem as senhas e não vai para o Git (nem `dados/` e `backups/`). Numa instalação nova, copie `config.example.json` para `config.json` e preencha.
+
+| Chave | Descrição |
+|---|---|
+| `erp.baseUrl` | Endereço da API do ERP |
+| `erp.usuario` / `erp.senha` | Usuário externo da API |
+| `servidor.porta` | Porta local da aplicação (padrão 8080) |
+| `sincronizacao.paralelismo` | Consultas simultâneas ao ERP durante a sincronização (padrão 8) |
+
+As credenciais ficam só no servidor local; o navegador nunca as recebe.
+
+## Como a sincronização funciona
+
+1. Autentica em `POST /v1.2/auth` e envia o token no header `token` (renovado sozinho quando vence).
+2. Pagina `GET /v3.2/produtounidade/listaprodutos/{lastID}/unidade/{CNPJ}/detalhado` para descobrir todos os códigos.
+3. Consulta `GET /v3.2/produtounidade/{codigo}/unidade/{CNPJ}/detalhado/estoque` para cada produto, em paralelo.
+4. Grava o resultado em `dados/produtos_{CNPJ}.json`, que a tela lê na hora.
+
+Se a consulta de algum produto falhar (mesmo depois de uma nova tentativa), ele fica com os dados da listagem e o motivo é registrado no campo `falhas` do arquivo de cache.
+
+## Prazo Certo (controle de validades)
+
+Dê dois cliques em `prazo-certo.bat` (abre http://localhost:8080/prazo-certo/). Se o servidor já estiver aberto pelo `iniciar.bat`, basta acessar o endereço: as duas telas usam o mesmo servidor.
+
+A sincronização (botão no topo ou tela Sincronização) importa do RP Info os tipos marcados em Configurações:
+
+| Tipo | Rota usada | Observação |
+|---|---|---|
+| Unidades | `GET /v1.6/unidades` | |
+| Departamentos / Grupos | `GET /v1.1/departamentos`, `GET /v1.1/grupos` | Nomeiam departamento e grupo dos produtos |
+| Fornecedores | `GET /v1.5/fornecedor/listaFornecedores/lastid/{lastId}` | Paginado |
+| Cidades | `GET /v1.2/cidades/{lastID}` | Paginado; não traz CEP |
+| Produtos e estoque | `GET /v3.2/produtounidade/listaprodutos/{lastID}/unidade/{CNPJ}/detalhado` | Por loja, só ativos |
+| Marcas | `GET /v1.0/produto/marcas` | Não existe no RP Info 5.0.3.029: montadas a partir dos produtos |
+| Validades | `GET /v1.0/recmerc/{lastId}?hasValidade=true&unidade={codigo}` | Recebimentos dos últimos `prazoCerto.mesesValidade` meses; define última e penúltima compra |
+
+Cada tabela fica em `dados/pc_*.json` e o histórico em `dados/pc_historico.json`. Uma sincronização completa das 2 lojas leva cerca de 2 a 3 minutos.
+
+Regras de validade:
+- produto sem recebimento com validade no período fica "Sem controle";
+- produto com estoque zerado ou negativo fica "Sem estoque" e fora dos alertas e valores;
+- sem recebimento com validade, a última compra vem do faturamento (`DtUltComp`/`QultComp`), sem validade;
+- última e penúltima compra vêm sempre do ERP: auditorias não as alteram;
+- a "Origem da validade" (Configurações) escolhe de onde vêm os vencimentos: recebimento do ERP, contagem aprovada no Prazo Certo ou ambos.
+
+Vencimentos por lote:
+- na auditoria com "Solicitar data de validade", cada validade/lote lançada é uma coleta (lote opcional); o auditado é a soma das coletas. "Acumular" soma ou substitui só dentro da mesma validade e lote;
+- ao concluir (processar) a auditoria, as contagens são aprovadas: o estoque do produto passa a ser o total contado (movimento "Ajuste"), as de produtos com validade substituem os lotes anteriores do produto, e todas entram no histórico de divergências. O lançamento em si não mexe no estoque.
+- contagem às cegas no celular: a auditoria não mostra QTDE esperada nem divergência, e produto em auditoria aberta da loja não mostra estoque, valor em estoque nem saldos de lote em nenhuma tela do celular (lista, detalhe, tela inicial, baixa, rebaixa, movimentos). Após o processamento o estoque volta a aparecer. Reaberta e lançada de novo, a contagem precisa de nova aprovação e substitui a anterior no relatório;
+- o saldo de cada lote é estimado por FEFO: a queda do estoque após a aprovação baixa primeiro o lote que vence antes; estoque acima dos lotes fica como "sem validade identificada". Recebimentos do ERP posteriores à contagem entram como lotes novos;
+- o relatório "Divergências" (tela Auditorias) lista sobras e faltas com totais em R$, valorizadas pelo preço definido em Configurações (preço de compra, custo de compra ou preço de venda), gravado no dia da aprovação. Exporta CSV.
+
+## Prazo Certo mobile
+
+Endereço: http://localhost:8080/prazo-certo/mobile/ (no PC) ou, pelo celular na mesma rede, `http://IP-DO-PC:8080/prazo-certo/mobile/`.
+
+Para o celular acessar, uma única vez:
+1. Em `config.json`, `servidor.rede` = `true`.
+2. Num prompt **de administrador**:
+   `netsh http add urlacl url=http://+:8080/ sddl=D:(A;;GX;;;WD)`
+   `netsh advfirewall firewall add rule name="Prazo Certo 8080" dir=in action=allow protocol=TCP localport=8080 profile=private`
+3. Reinicie o servidor; ele mostra o endereço para o celular.
+
+Pela rede só respondem o app mobile e as rotas dele (`/api/pc/login`, `/api/pc/m/*`); a versão web e a configuração do ERP continuam acessíveis só no PC.
+
+O que o app faz:
+- login com o usuário do Prazo Certo (precisa de "Acesso à versão mobile"); as operações seguem as permissões do cadastro de usuário (consulta de produtos, auditorias, marcar para rebaixa);
+- **Consulta de produtos**: escolhe a loja, pesquisa por código (câmera ou digitação; código de barras primeiro, depois código interno) ou descrição; somente leitura, exceto "Marcar para rebaixa" se liberado;
+- **Auditorias**: lista as auditorias abertas do usuário; ao abrir uma "Aguardando contagem" pede o aceite (vira "Contagem"); lança quantidade, validade e lote conforme a regra da auditoria, guardando no aparelho até **Sincronizar**; depois mostra o ✓ verde. Respeita o horário de corte e não mostra a quantidade esperada;
+- **Configuração da conexão** (menu): servidores cadastrados, servidor ativo, teste de conexão com tempo limite, exportar/importar (sem senhas).
+
+Câmera: leitura ao vivo exige HTTPS (ou o próprio PC). Pela rede local em HTTP, o botão abre a câmera para fotografar o código, que é lido da foto. O leitor (ZXing) vem de unpkg.com, então o celular precisa de internet na primeira leitura.
+
+Compartilhado entre web e celular, em `dados/` (JSON, até a etapa do banco): `pc_usuarios.json` (senhas com hash PBKDF2), `pc_auditorias.json` (com revisão: se o celular gravou antes, a web recarrega) e `pc_marcacoes.json`.
+
+Ainda locais (sem banco de dados): motivos, movimentos, o histórico de contagens aprovadas e os lotes/estoque ajustados ao processar auditorias. Os envios ao RP Info (marcação e auditoria) só são registrados na tela, sem gravar nada no ERP.
+
+## Val: assistente de IA
+
+Botão "Pergunte pra Val" no canto da versão web e balão "A Val te avisa" ao entrar (produtos para resgatar, vencidos, auditorias atrasadas, calculados sem IA).
+
+- Usa a API da Anthropic (Claude). Em Configurações > "Val: assistente de IA": chave da API (fica só no `config.json`, chave `ia`), modelo (Opus 5.5 padrão, Sonnet 5.5 ou Haiku 5.5), pesquisa na internet e raio em km. Sem chave, a Val fica desligada.
+- A conversa fica no navegador. O servidor (`lib/val.ps1`) guarda a chave, monta a requisição (instruções da Val, ferramentas, pesquisa na internet com a cidade/UF da loja) e chama a API em segundo plano (`POST /api/pc/val` devolve um id; `GET /api/pc/val/{id}` traz a resposta), para o sistema não travar.
+- Ferramentas executadas no navegador com os dados carregados: buscar produtos, detalhe do produto, resumo de validades, listar auditorias, motivos de rebaixe, criar rebaixe, criar auditoria, sincronizar e abrir telas. Criar rebaixe, criar auditoria e sincronizar mostram um cartão na conversa e só acontecem no clique em **Confirmar**. As permissões do perfil e a contagem às cegas valem também para a Val.
+- Preço da concorrência: a Val confirma o produto no cadastro, pede a confirmação do usuário e pesquisa sites e encartes de supermercados e atacados da cidade da loja e vizinhas dentro do raio, mostrando tabela com preço, condição e fonte. O raio é uma orientação para a pesquisa (localização aproximada da loja), não um filtro geográfico exato.
+- Custo: cobrado pela Anthropic por volume de texto; conversas com pesquisa na internet custam mais. A Val não grava nada no ERP.
+
+## Estrutura
+
+```
+server.ps1              servidor HTTP + API local
+lib/erp.ps1             cliente da API do ERP (auth, token, chamadas)
+lib/sincronizacao.ps1   rotina de sincronização (roda em segundo plano)
+lib/prazocerto.ps1      sincronização das tabelas do Prazo Certo
+public/                 tela Cadastro de Produtos (index.html, styles.css, app.js)
+public/prazo-certo/     tela do Prazo Certo
+dados/                  cache local por unidade (gerado na sincronização)
+```
+
+## API local
+
+| Rota | Descrição |
+|---|---|
+| `GET /api/unidades` | Unidades cadastradas no ERP |
+| `GET /api/produtos?cnpj=` | Produtos da última sincronização |
+| `POST /api/sincronizar?cnpj=` | Inicia a sincronização |
+| `GET /api/sincronizar/status` | Andamento da sincronização |
+| `GET /api/produto/{codigo}?cnpj=` | Detalhe ao vivo do produto no ERP |

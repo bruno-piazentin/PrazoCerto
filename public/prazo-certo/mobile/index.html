@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3a8f">
+<title>Prazo Certo Mobile</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6a3 3 0 0 1 3-3h9.5a3 3 0 0 1 2.1.9l10 10a3 3 0 0 1 0 4.2l-9.5 9.5a3 3 0 0 1-4.2 0l-10-10A3 3 0 0 1 3 15.5V6z' fill='%23FFCB2E'/%3E%3Ccircle cx='9.5' cy='9.5' r='2' fill='%233A2C00'/%3E%3Cpath d='M13.5 17.5l3.2 3.2 5.6-6.2' fill='none' stroke='%233A2C00' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --brand:#0b3a8f; --brand-2:#082c6e; --brand-ink:#fff; --bg:#f3f5f9; --surface:#fff; --line:#dfe4ee; --text:#14213d; --muted:#5d6b85;
+  --green:#12804a; --green-bg:#e3f5ea; --red:#b42318; --red-bg:#fdecea; --amber:#9a6200; --amber-bg:#fff4dc; --focus:#f2b705;
+  --shadow:0 6px 18px rgba(16,32,72,.12);
+  --titulo:#FFCB2E;   /* amarelo da logo: títulos sobre o azul do cabeçalho */
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --brand:#123f96; --brand-2:#0b2c6b; --bg:#0e1422; --surface:#18202f; --line:#2a3447; --text:#e8edf6; --muted:#a3afc4;
+    --green:#4cc38a; --green-bg:#173526; --red:#ff8a80; --red-bg:#3a1d1d; --amber:#f5c26b; --amber-bg:#3a2e14; --shadow:0 6px 18px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.scr{min-height:100%;display:flex;flex-direction:column}
+.top{background:var(--brand);color:var(--brand-ink);padding:max(14px,env(safe-area-inset-top)) 16px 16px}
+.top-row{display:flex;align-items:center;gap:10px;min-height:48px}
+.top h1{font-size:19px;font-weight:600;margin:0;flex:1;text-align:center;color:var(--titulo)}
+.brand{display:flex;align-items:center;gap:10px;flex:1;font-weight:700;font-size:21px;letter-spacing:.2px;color:var(--titulo)}
+.brand small{display:block;font-weight:400;font-size:12px;opacity:.9;letter-spacing:.4px;color:#fff}
+.brand svg{flex:none}
+.ibtn{width:48px;height:48px;border-radius:14px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;flex:none}
+.ibtn.plain{background:transparent}
+.ibtn svg{width:24px;height:24px}
+.who{margin-top:14px;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--brand-2);border:1px solid rgba(255,255,255,.12)}
+.who .av{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center}
+.who b{display:block;font-weight:500;font-size:17px}
+.who span{opacity:.85;font-size:14px}
+.who .ibtn{margin-left:auto;width:44px;height:44px}
+main{flex:1;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{position:relative;border:0;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);min-height:170px;padding:18px 10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;color:var(--brand);text-align:center}
+.tile b{font-weight:500;font-size:16px;line-height:1.25;color:var(--brand)}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tile b, :root:not([data-theme="light"]) .tile{color:#9cc0ff} }
+.tile svg{width:64px;height:64px}
+.tile[aria-disabled="true"]{opacity:.45;filter:grayscale(1)}
+.tile .lock{position:absolute;top:10px;right:12px;font-size:12px;color:var(--muted)}
+.tile .badge{position:absolute;top:10px;right:10px;min-width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff;font-size:13px;display:grid;place-items:center;padding:0 7px}
+.card{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label,.lbl{font-size:14px;color:var(--muted)}
+.input{width:100%;height:52px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 14px;font-size:17px}
+.input:disabled{opacity:.5}
+.input.invalid{border-color:var(--red);box-shadow:0 0 0 2px var(--red-bg)}
+.row{display:flex;gap:10px;align-items:center}
+.row .input{flex:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;cursor:pointer;font-size:16px}
+.seg input{width:20px;height:20px;accent-color:var(--brand)}
+.seg label:has(input:checked){background:var(--brand);color:#fff}
+.btn{min-height:52px;border-radius:26px;border:1px solid var(--brand);background:var(--brand);color:#fff;font-size:17px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.btn.ghost{background:transparent;color:var(--brand);border-color:var(--line)}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .btn.ghost{color:#9cc0ff} }
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+.btn svg{width:20px;height:20px}
+.cam{width:52px;height:52px;border-radius:12px;border:0;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none}
+.cam svg{width:26px;height:26px}
+.msg{font-size:14px;color:var(--muted)}
+.err{font-size:14px;color:var(--red);min-height:0}
+.alert{border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:14px}
+.alert.warn{background:var(--amber-bg);color:var(--amber)}
+.alert.bad{background:var(--red-bg);color:var(--red)}
+.alert.ok{background:var(--green-bg);color:var(--green)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin:8px -16px -16px}
+.tabs button{background:none;border:0;color:#fff;opacity:.8;min-height:52px;font-size:17px;border-bottom:3px solid transparent}
+.tabs button[aria-selected="true"]{opacity:1;border-bottom-color:#fff}
+.aud-h{display:flex;align-items:flex-start;gap:12px}
+.aud-h .t{flex:1;min-width:0}
+.aud-h .dt{font-size:18px;display:flex;align-items:center;gap:6px}
+.aud-h .nm{font-size:17px;margin:4px 0 2px}
+.aud-h .sub{font-size:14px;color:var(--muted)}
+.tot{text-align:right;font-size:17px;white-space:nowrap}
+.tot .a{color:var(--brand)} .tot .f{color:var(--red)}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .tot .a{color:#9cc0ff} }
+.ok-mark{display:inline-flex;align-items:center;gap:4px;color:var(--green);font-size:14px;font-weight:600}
+.ok-mark svg{width:22px;height:22px}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.acts button{height:40px;border-radius:20px;border:0;background:var(--brand);color:#fff;display:grid;place-items:center}
+.acts button:disabled{opacity:.4}
+.acts svg{width:18px;height:18px}
+.st{display:inline-block;font-size:13px;border-radius:999px;padding:2px 10px;background:var(--amber-bg);color:var(--amber)}
+.st.ok{background:var(--green-bg);color:var(--green)} .st.bad{background:var(--red-bg);color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px;align-items:flex-start}
+.list li:first-child{border-top:0}
+.list .grow{flex:1;min-width:0}
+.list .x{width:44px;height:44px;border:0;border-radius:12px;background:var(--red-bg);color:var(--red);display:grid;place-items:center;flex:none}
+.pick{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 4px;min-height:56px}
+.pick:first-child{border-top:0}
+.pname{font-weight:600}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kv div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kv .k{display:block;font-size:13px;color:var(--muted)}
+.kv .v{font-size:17px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+.switch input{width:52px;height:30px;accent-color:var(--brand)}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));background:#14213d;color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;box-shadow:var(--shadow);z-index:50}
+.foot{position:sticky;bottom:0;background:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:12px;border-top:1px solid var(--line)}
+.foot .btn{flex:1}
+.scan{position:fixed;inset:0;background:#000;z-index:40;display:flex;flex-direction:column}
+.scan video{flex:1;width:100%;object-fit:cover}
+.scan .bar{padding:16px;display:flex;gap:12px;justify-content:space-between;align-items:center;color:#fff}
+.scan .aim{position:absolute;left:10%;right:10%;top:38%;height:22%;border:3px solid var(--focus);border-radius:16px;pointer-events:none}
+.login{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 20px}
+.login .logo{display:flex;align-items:center;gap:14px;color:var(--brand);font-size:28px;font-weight:700;margin-bottom:24px}
+.login .logo svg{width:56px;height:56px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .login .logo{color:#9cc0ff} }
+.empty{text-align:center;color:var(--muted);padding:40px 12px}
+/* Configuração da conexão */
+.conn{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:12px}
+.conn .grow{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:48px}
+.conn .nm{color:var(--brand);font-size:17px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .conn .nm{color:#9cc0ff} }
+.conn .url{font-size:16px;overflow-wrap:anywhere}
+.tg{position:relative;width:64px;height:36px;flex:none}
+.tg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.tg span{position:absolute;inset:0;border-radius:18px;background:var(--line);transition:background .15s}
+.tg span::after{content:"";position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.tg input:checked+span{background:#2fb35a}
+.tg input:checked+span::after{transform:translateX(28px)}
+.tg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.info{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 8px;font-size:15px}
+.info dt{font-weight:700;color:var(--brand)} .info dd{margin:0;overflow-wrap:anywhere}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .info dt{color:#9cc0ff} }
+.fab{position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:20px;border:0;background:#d11a1a;color:#fff;box-shadow:var(--shadow);display:grid;place-items:center;z-index:5}
+.fab svg{width:28px;height:28px}
+.srv{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:18px}
+.srv .grow{min-width:0;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.srv b{display:block;color:var(--text);font-size:15px}
+.srv .cam{background:var(--bg);color:var(--brand);border:1px solid var(--line)}
+.chk{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px}
+.chk input{width:22px;height:22px;accent-color:var(--brand)}
+
+/* =====================================================================
+   Visual 2026 — mesmo app, acabamento novo (azul da marca + amarelo da
+   etiqueta). Para voltar ao visual anterior basta remover este bloco.
+   ===================================================================== */
+:root{
+  --font-ui:'IBM Plex Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:'Bricolage Grotesque','IBM Plex Sans',system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(16,32,72,.06),0 8px 22px -10px rgba(16,32,72,.22);
+  --shadow-up:0 2px 4px rgba(16,32,72,.08),0 16px 32px -12px rgba(16,32,72,.32);
+  --ring:0 0 0 4px rgba(11,58,143,.14);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --brand-soft:#e8eefb;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px -10px rgba(0,0,0,.6);
+    --shadow-up:0 2px 4px rgba(0,0,0,.4),0 16px 32px -12px rgba(0,0,0,.7);
+    --ring:0 0 0 4px rgba(156,192,255,.22); --brand-soft:#1b2a4e;
+  }
+}
+body{font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
+
+/* Cabeçalho: gradiente da marca, cantos arredondados e etiquetas ao fundo */
+.top{position:relative;isolation:isolate;overflow:hidden;border-radius:0 0 24px 24px;
+  background:radial-gradient(420px 220px at 105% -20%,rgba(255,203,46,.22),transparent 60%),
+             linear-gradient(160deg,#1047a8 0%,var(--brand) 45%,var(--brand-2) 100%);
+  box-shadow:0 10px 24px -14px rgba(8,44,110,.7)}
+.top::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);
+  background-size:28px 28px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);mask-image:linear-gradient(180deg,#000,transparent 85%)}
+.top h1{font-family:var(--font-display);font-weight:700;letter-spacing:-.01em;font-size:20px}
+.brand{font-family:var(--font-display);font-weight:800;font-size:23px;letter-spacing:-.015em}
+.brand small{font-family:var(--font-ui);font-weight:500;font-size:11px;letter-spacing:.14em;opacity:.8}
+.ibtn{transition:background .15s,transform .12s var(--ease)}
+.ibtn:active{transform:scale(.94)}
+.ibtn.plain:active{background:rgba(255,255,255,.12)}
+.who{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.who .av{background:var(--titulo);color:#3A2C00}
+.who b{font-weight:600}
+.tabs{margin:10px -16px -16px;background:rgba(0,0,0,.12)}
+.tabs button{font-weight:500;transition:opacity .15s}
+.tabs button[aria-selected="true"]{border-bottom-color:var(--titulo);font-weight:600}
+
+/* Tela inicial */
+.tiles{gap:14px}
+.tile{border-radius:22px;min-height:164px;padding:20px 12px 18px;transition:transform .18s var(--ease),box-shadow .18s;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--titulo);opacity:0;transition:opacity .18s}
+.tile:not([aria-disabled="true"]):hover,.tile:not([aria-disabled="true"]):active{transform:translateY(-3px);box-shadow:var(--shadow-up)}
+.tile:not([aria-disabled="true"]):hover::before,.tile:not([aria-disabled="true"]):active::before{opacity:1}
+.tile svg{width:58px;height:58px;padding:14px;box-sizing:content-box;border-radius:20px;background:var(--brand-soft)}
+.tile b{font-weight:600;font-size:15.5px}
+.tile .badge{font-weight:700;box-shadow:0 0 0 3px var(--surface)}
+
+/* Cartões, campos e botões */
+.card{border-radius:20px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.field label,.lbl{font-weight:500;color:var(--muted)}
+.input{border-radius:14px;transition:border-color .15s,box-shadow .15s}
+.input:focus{outline:none;border-color:var(--brand);box-shadow:var(--ring)}
+.input:focus-visible{outline:none}
+.seg{border-radius:14px;padding:4px;gap:4px;background:var(--bg)}
+.seg label{border-radius:10px;min-height:44px;font-weight:500;transition:background .18s,color .18s}
+.seg label:has(input:checked){box-shadow:0 4px 12px -4px rgba(11,58,143,.6)}
+.btn{font-weight:600;border:0;background:linear-gradient(180deg,#1450b8 0%,var(--brand) 100%);box-shadow:0 6px 16px -6px rgba(11,58,143,.7);transition:transform .12s var(--ease),box-shadow .15s,filter .15s}
+.btn:active:not(:disabled){transform:scale(.98);filter:brightness(1.08)}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.cam{border-radius:14px;background:linear-gradient(180deg,#1450b8 0%,var(--brand) 100%);box-shadow:0 6px 14px -6px rgba(11,58,143,.7);transition:transform .12s var(--ease)}
+.cam:active{transform:scale(.94)}
+.srv .cam{box-shadow:none}
+.acts button{background:var(--brand-soft);color:var(--brand);height:44px;border-radius:14px;transition:transform .12s var(--ease),background .15s}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .acts button{color:#9cc0ff} }
+.acts button:active:not(:disabled){transform:scale(.94)}
+.acts button[data-a="sinc"],.acts button[data-a="lancar"]{background:linear-gradient(180deg,#1450b8 0%,var(--brand) 100%);color:#fff}
+.acts button[data-a="limpar"]{background:var(--red-bg);color:var(--red)}
+.alert{border-radius:14px;border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.kv div{border-radius:14px}
+.st{font-weight:600}
+.aud-h .dt{font-family:var(--font-display);font-weight:700}
+.tot{font-family:var(--font-display);font-weight:700}
+.foot{background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.toast{border-radius:16px;box-shadow:var(--shadow-up);font-weight:500}
+.conn{border-radius:20px}
+.conn .nm{font-weight:600}
+.fab{border-radius:22px;background:linear-gradient(180deg,#e2312f 0%,#c41616 100%);box-shadow:0 12px 24px -8px rgba(196,22,22,.6);transition:transform .12s var(--ease)}
+.fab:active{transform:scale(.94)}
+.scan .aim{border-color:var(--titulo);box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+
+/* Login */
+#sLogin{background:radial-gradient(520px 320px at 110% -10%,rgba(255,203,46,.18),transparent 60%),radial-gradient(520px 360px at -20% 0%,rgba(11,58,143,.14),transparent 60%),var(--bg)}
+.login .logo{font-family:var(--font-display);font-weight:800;font-size:30px;letter-spacing:-.02em;margin-bottom:28px}
+.login .logo svg{filter:drop-shadow(0 8px 14px rgba(255,170,0,.35))}
+.srv{border-radius:16px;box-shadow:var(--shadow)}
+
+/* Entrada suave */
+@media (prefers-reduced-motion:no-preference){
+  .scr:not([hidden]) main>*,.scr:not([hidden]) .login>*{animation:pcRise .4s var(--ease) both}
+  .scr:not([hidden]) main>*:nth-child(2),.scr:not([hidden]) .login>*:nth-child(2){animation-delay:.04s}
+  .scr:not([hidden]) main>*:nth-child(3),.scr:not([hidden]) .login>*:nth-child(3){animation-delay:.08s}
+  .scr:not([hidden]) main>*:nth-child(n+4),.scr:not([hidden]) .login>*:nth-child(n+4){animation-delay:.12s}
+  .tiles>.tile{animation:pcRise .45s var(--ease) both}
+  .tiles>.tile:nth-child(2){animation-delay:.05s}
+  .tiles>.tile:nth-child(3){animation-delay:.1s}
+  .tiles>.tile:nth-child(n+4){animation-delay:.15s}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@keyframes pcRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Login -->
+<section class="scr" id="sLogin" hidden>
+  <form class="login" id="fLogin" novalidate>
+    <div class="logo"><span data-ico="logo"></span>Prazo Certo</div>
+    <div class="srv"><div class="grow"><b id="lSrvNome"></b><span id="lSrvUrl"></span></div>
+      <button class="cam" type="button" id="lConf" aria-label="Configuração da conexão" data-ico="engrenagem"></button></div>
+    <div class="field"><label for="lu">Usuário</label><input class="input" id="lu" autocomplete="username" autocapitalize="none"></div>
+    <div class="field"><label for="lp">Senha</label><input class="input" id="lp" type="password" autocomplete="current-password"></div>
+    <div class="err" id="lErr" role="alert" style="margin-bottom:12px"></div>
+    <button class="btn block" id="lBtn" type="submit">Entrar</button>
+  </form>
+</section>
+
+<!-- Início -->
+<section class="scr" id="sHome" hidden>
+  <header class="top">
+    <div class="top-row">
+      <div class="brand"><span data-ico="logo"></span><span>Prazo Certo<small>CONTROLE DE VALIDADES</small></span></div>
+      <button class="ibtn" type="button" id="hConf" aria-label="Configuração da conexão" data-ico="menu"></button>
+    </div>
+    <div class="who"><div class="av" data-ico="user"></div><div><b id="hNome"></b><span id="hCod"></span></div>
+      <button class="ibtn" type="button" id="btnSair" aria-label="Sair">${'logout'}</button></div>
+  </header>
+  <main><div class="tiles" id="tiles"></div></main>
+</section>
+
+<!-- Consulta de produtos -->
+<section class="scr" id="sCons" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar aria-label="Voltar"></button><h1>Consulta de Produtos</h1><span style="width:48px"></span></div></header>
+  <main>
+    <div class="card">
+      <div class="field"><label for="cLoja">Loja da consulta</label><select class="input" id="cLoja"></select></div>
+      <div class="field"><span class="lbl" id="cTipoL">Tipo de pesquisa</span>
+        <div class="seg" role="radiogroup" aria-labelledby="cTipoL">
+          <label><input type="radio" name="cTipo" value="codigo" checked>Código</label>
+          <label><input type="radio" name="cTipo" value="descricao">Descrição</label>
+        </div></div>
+      <form class="field" id="fCons" novalidate>
+        <label for="cValor" id="cValorL">Código de barras ou código interno</label>
+        <div class="row"><input class="input" id="cValor" inputmode="numeric" autocomplete="off" enterkeyhint="search">
+          <button class="cam" type="button" id="cCam" aria-label="Ler código com a câmera"></button></div>
+        <button class="btn block" type="submit" style="margin-top:4px">Pesquisar</button>
+      </form>
+    </div>
+    <div id="cRes"></div>
+  </main>
+</section>
+
+<!-- Auditorias -->
+<section class="scr" id="sAud" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar aria-label="Voltar"></button><h1>Auditorias de Estoque</h1><button class="ibtn plain" type="button" id="aRef" aria-label="Atualizar auditorias"></button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tabTodos" aria-selected="true">Todos</button><button type="button" role="tab" id="tabPend" aria-selected="false">Pendentes</button></div></header>
+  <main id="aLista"></main>
+  <div class="foot"><button class="btn ghost" type="button" id="aImp"></button></div>
+</section>
+
+<!-- Lançamento -->
+<section class="scr" id="sLanc" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar="aud" aria-label="Voltar para as auditorias"></button><h1 id="xTit">Auditoria</h1><span style="width:48px"></span></div></header>
+  <main>
+    <div id="xAviso"></div>
+    <div class="card">
+      <div class="field"><span class="lbl" id="xTipoL">Tipo de lançamento</span>
+        <div class="seg" role="radiogroup" aria-labelledby="xTipoL">
+          <label><input type="radio" name="xTipo" value="codigo" checked>Código</label>
+          <label><input type="radio" name="xTipo" value="descricao">Descrição</label>
+        </div></div>
+      <form class="field" id="fProd" novalidate>
+        <label for="xCod" id="xCodL">Código de barras ou código interno</label>
+        <div class="row"><input class="input" id="xCod" inputmode="numeric" autocomplete="off" enterkeyhint="search">
+          <button class="cam" type="button" id="xCam" aria-label="Ler código com a câmera"></button></div>
+        <div class="err" id="xCodE"></div>
+      </form>
+      <div id="xPick"></div>
+      <form id="fLanc" novalidate hidden>
+        <div class="alert ok" id="xProd" style="margin-bottom:14px"></div>
+        <div class="field"><label for="xQ">Quantidade</label><input class="input" id="xQ" inputmode="decimal" autocomplete="off"><div class="err" id="xQE"></div></div>
+        <div class="field"><label for="xV">Validade</label><input class="input" id="xV" type="date"><div class="msg" id="xVM"></div><div class="err" id="xVE"></div></div>
+        <div class="field"><label for="xL">Lote (opcional)</label><input class="input" id="xL" maxlength="20" autocomplete="off"></div>
+        <div class="row"><button class="btn ghost" type="button" id="xCanc" style="flex:1">Cancelar</button><button class="btn" type="submit" style="flex:1">Lançar</button></div>
+      </form>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>Lançamentos</b><span class="msg" id="xResumo"></span></div><ul class="list" id="xLista"></ul></div>
+  </main>
+  <div class="foot"><button class="btn" type="button" id="xSync"></button></div>
+</section>
+
+<!-- Configuração da conexão -->
+<section class="scr" id="sConf" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" id="cfVoltar" aria-label="Voltar"></button><h1>Configuração da conexão</h1>
+    <button class="ibtn plain" type="button" id="cfExp" aria-label="Exportar configuração" data-ico="exportar"></button><button class="ibtn plain" type="button" id="cfImp" aria-label="Importar configuração" data-ico="importar"></button></div></header>
+  <main style="padding-bottom:110px">
+    <div id="cfLista"></div>
+    <div class="card" id="cfStatus" aria-live="polite"></div>
+    <div class="field"><label for="cfTempo">Tempo limite para testar a conexão (segundos)</label>
+      <div class="row"><input class="input" id="cfTempo" inputmode="numeric" autocomplete="off"><button class="cam" type="button" id="cfTempoS" aria-label="Salvar tempo limite" data-ico="salvar"></button></div></div>
+    <button class="btn block" type="button" id="cfTestar"><span data-ico="refresh"></span>Testar novamente</button>
+  </main>
+  <button class="fab" type="button" id="cfNovo" aria-label="Nova conexão" data-ico="mais"></button>
+</section>
+
+<!-- Cadastro de conexão -->
+<section class="scr" id="sConn" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" id="cnVoltar" aria-label="Voltar"></button><h1 id="cnTit">Nova conexão</h1><span style="width:48px"></span></div></header>
+  <main>
+    <form class="card" id="fConn" novalidate>
+      <div class="field"><label for="cnNome">Nome</label><input class="input" id="cnNome" autocomplete="off" placeholder="Ex.: Loja Centro"><div class="err" id="cnNomeE"></div></div>
+      <div class="field"><label for="cnHost">Endereço (IP ou nome do servidor)</label><input class="input" id="cnHost" autocomplete="off" autocapitalize="none" inputmode="url" placeholder="Ex.: 192.168.0.10"><div class="err" id="cnHostE"></div></div>
+      <div class="field"><label for="cnPorta">Porta</label><input class="input" id="cnPorta" inputmode="numeric" autocomplete="off" placeholder="8080"><div class="err" id="cnPortaE"></div></div>
+      <label class="chk"><input type="checkbox" id="cnHttps">Usar conexão segura (HTTPS)</label>
+      <div class="field"><label for="cnUser">Usuário</label><input class="input" id="cnUser" autocomplete="off" autocapitalize="none"></div>
+      <div class="field"><label for="cnSenha">Senha</label><input class="input" id="cnSenha" type="password" autocomplete="new-password"></div>
+      <label class="chk"><input type="checkbox" id="cnLembrar">Lembrar a senha neste aparelho</label>
+      <p class="msg" style="margin:0 0 14px">Sem "Lembrar a senha", só o usuário fica salvo e a senha é pedida ao entrar. Senha lembrada fica guardada neste aparelho e nunca vai para a exportação.</p>
+      <div class="row"><button class="btn ghost" type="button" id="cnExcluir" style="flex:1;color:var(--red)">Excluir</button><button class="btn" type="submit" style="flex:1">Salvar</button></div>
+    </form>
+  </main>
+</section>
+<input type="file" accept="application/json,.json" id="cfArq" hidden>
+
+<div class="scan" id="scan" hidden><video id="scanV" playsinline muted></video><div class="aim"></div>
+  <div class="bar"><span id="scanMsg">Aponte para o código de barras</span><button class="btn ghost" type="button" id="scanX" style="color:#fff;border-color:#fff">Fechar</button></div></div>
+<input type="file" accept="image/*" capture="environment" id="foto" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+'use strict';
+const $ = (s,r=document)=>r.querySelector(s), $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const pad = n => String(n).padStart(2,'0');
+const hoje = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const agoraHM = () => { const d=new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtDate = s => s ? s.slice(0,10).split('-').reverse().join('/') : '—';
+const fmtCurta = s => { const [a,m,d]=(s||'').slice(0,10).split('-'); return a?`${d}/${m}/${a.slice(2)}`:'—'; };
+const parseNum = s => Number(String(s).trim().replace(/\./g,'').replace(',','.'));
+
+const ICO = {
+  /* Mesma logo da versão web: etiqueta amarela com o ✓ */
+  logo:'<svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 6a3 3 0 0 1 3-3h9.5a3 3 0 0 1 2.1.9l10 10a3 3 0 0 1 0 4.2l-9.5 9.5a3 3 0 0 1-4.2 0l-10-10A3 3 0 0 1 3 15.5V6z" fill="#FFCB2E"/><circle cx="9.5" cy="9.5" r="2" fill="#3A2C00"/><path d="M13.5 17.5l3.2 3.2 5.6-6.2" fill="none" stroke="#3A2C00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h11"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>',
+  busca:'<svg viewBox="0 0 64 64" fill="currentColor"><path d="M6 14a4 4 0 0 1 4-4h14l6 6h24a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"/><circle cx="31" cy="34" r="9" fill="none" stroke="#fff" stroke-width="5"/><path d="M38 41l7 7" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>',
+  tarefa:'<svg viewBox="0 0 64 64" fill="currentColor"><rect x="8" y="10" width="48" height="44" rx="6"/><path d="M17 24h14M17 34h10M17 44h14" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M36 34l5 5 9-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5v.5" stroke="var(--brand)" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  lixo:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg>',
+  enviar:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4l2 7 9 1-9 1z"/></svg>',
+  mais:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="20" height="20"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  cadeado:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  engrenagem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  exportar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>',
+  importar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 16v4h16v-4"/></svg>',
+  salvar:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h13l4 4v14H3V3zm3 2v5h9V5zm5 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>'
+};
+$$('[data-ico]').forEach(e=>{ e.innerHTML = ICO[e.dataset.ico]; });
+$('#btnSair').innerHTML = ICO.logout;
+$$('[data-voltar]').forEach(b=>b.innerHTML = ICO.back);
+$('#cfVoltar').innerHTML = $('#cnVoltar').innerHTML = ICO.back;
+$('#aRef').innerHTML = ICO.refresh;
+$('#cCam').innerHTML = $('#xCam').innerHTML = ICO.cam;
+
+/* ===== Sessão e dados guardados no aparelho =====
+   Lançamentos ficam no celular até "Sincronizar"; assim a contagem segue mesmo sem rede. */
+const S = { token:null, user:null, unidades:[], auds:[], tab:'todos', aud:null, prod:null };
+
+/* ===== Conexões (servidores Prazo Certo) =====
+   Guardadas no aparelho. A primeira é o próprio servidor que abriu o app. */
+const urlConn = c => `${c.https?'https':'http'}://${c.host}${c.porta?':'+c.porta:''}`;
+let CF = { conexoes:[], ativa:null, tempo:5 };
+function lerConexoes(){
+  try{ CF = JSON.parse(localStorage.getItem('pcm_conexoes')) || CF; }catch(_){ }
+  if(!CF.conexoes || !CF.conexoes.length){
+    CF.conexoes = [{id:'c'+Date.now().toString(36), nome:'Este servidor', host:location.hostname, porta:location.port, https:location.protocol==='https:', usuario:'', senha:''}];
+    CF.ativa = CF.conexoes[0].id; gravarConexoes();
+  }
+  if(!CF.conexoes.some(c=>c.id===CF.ativa)) CF.ativa = CF.conexoes[0].id;
+  CF.tempo = Number(CF.tempo)||5;
+}
+function gravarConexoes(){ try{ localStorage.setItem('pcm_conexoes', JSON.stringify(CF)); }catch(_){ toast('Não foi possível guardar a configuração neste aparelho.'); } }
+const conn = () => CF.conexoes.find(c=>c.id===CF.ativa);
+const base = () => { const u=urlConn(conn()); return u===location.origin ? '' : u; };
+lerConexoes();
+
+const chave = () => 'pcm_'+CF.ativa+'_'+S.user.usuario;
+let local = { auditorias:[], lancs:{}, sinc:{} };
+function lerLocal(){ try{ local = JSON.parse(localStorage.getItem(chave())) || local; }catch(_){ } local.lancs=local.lancs||{}; local.sinc=local.sinc||{}; local.auditorias=local.auditorias||[]; }
+function gravarLocal(){ try{ localStorage.setItem(chave(), JSON.stringify(local)); }catch(_){ toast('Não foi possível guardar no aparelho. Sincronize assim que possível.'); } }
+function lerSessao(){ try{ return JSON.parse(localStorage.getItem('pcm_sessao')); }catch(_){ return null; } }
+
+async function api(metodo, url, corpo){
+  const r = await fetch(base()+url, {method:metodo, cache:'no-store', headers:{'Content-Type':'application/json','X-Prazo-Certo':'1', ...(S.token?{'X-Token':S.token}:{})}, body:corpo?JSON.stringify(corpo):undefined});
+  const d = await r.json().catch(()=>({}));
+  if(r.status===401 && S.token){ sair(true); throw new Error(d.erro||'Sessão expirada. Entre novamente.'); }
+  if(!r.ok) throw new Error(d.erro || `Erro HTTP ${r.status}`);
+  return d;
+}
+
+let tt=null;
+function toast(m){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true, 3800); }
+function tela(id){ $$('.scr').forEach(s=>s.hidden = s.id!==id); window.scrollTo(0,0); }
+
+/* ===== Login ===== */
+$('#fLogin').addEventListener('submit', async e=>{
+  e.preventDefault(); $('#lErr').textContent='';
+  const u=$('#lu').value.trim(), s=$('#lp').value;
+  if(!u || !s){ $('#lErr').textContent='Informe usuário e senha.'; return; }
+  const b=$('#lBtn'); b.disabled=true; b.textContent='Entrando…';
+  try{
+    const d = await api('POST','/api/pc/login',{usuario:u, senha:s, app:'mobile'});
+    S.token=d.token; S.user=d.usuario;
+    try{ localStorage.setItem('pcm_sessao', JSON.stringify({token:S.token, user:S.user, conn:CF.ativa})); }catch(_){}
+    const c=conn(); if(c.usuario!==u){ c.usuario=u; gravarConexoes(); }
+    $('#lp').value=''; iniciar();
+  }catch(err){ $('#lErr').textContent = err.message; }
+  finally{ b.disabled=false; b.textContent='Entrar'; }
+});
+function sair(expirou){
+  S.token=null; S.user=null;
+  try{ localStorage.removeItem('pcm_sessao'); }catch(_){}
+  telaLogin(); if(expirou) $('#lErr').textContent='Sessão expirada. Entre novamente.';
+}
+function telaLogin(){
+  const c=conn();
+  $('#lSrvNome').textContent = c.nome; $('#lSrvUrl').textContent = urlConn(c);
+  $('#lu').value = c.usuario||''; $('#lp').value = c.senha||'';
+  tela('sLogin');
+}
+$('#btnSair').addEventListener('click', ()=>{
+  const pend = Object.values(local.lancs).flat().filter(l=>l.status!=='ok').length;
+  if(pend && !confirm(`Há ${pend} ${pend===1?'lançamento':'lançamentos'} sem sincronizar. Eles continuam guardados neste aparelho. Sair mesmo assim?`)) return;
+  sair(false);
+});
+
+/* ===== Início: operações conforme o acesso do usuário ===== */
+const OPS = [
+  {id:'cons', nome:'Consulta de Produtos', ico:'busca', perm:'mobileConsulta', abrir:abrirConsulta},
+  {id:'aud', nome:'Auditoria por Tarefa', ico:'tarefa', perm:'mobileAuditoria', abrir:abrirAuditorias}
+];
+function iniciar(){
+  lerLocal();
+  $('#hNome').textContent = S.user.nome; $('#hCod').textContent = S.user.cod + ' · ' + S.user.perfil;
+  renderTiles(); tela('sHome');
+  api('GET','/api/pc/m/unidades').then(d=>{ S.unidades=d.unidades; }).catch(()=>{});
+}
+function pendentes(id){ return (local.lancs[id]||[]).filter(l=>l.status!=='ok').length; }
+function renderTiles(){
+  const nPend = Object.keys(local.lancs).reduce((s,k)=>s+pendentes(k),0);
+  $('#tiles').innerHTML = OPS.map(o=>{
+    const ok = !!S.user[o.perm];
+    return `<button type="button" class="tile" data-op="${o.id}" aria-disabled="${!ok}"${ok?'':' aria-label="'+o.nome+' (sem acesso)"'}>
+      ${!ok?`<span class="lock">${ICO.cadeado}</span>`:''}${ok&&o.id==='aud'&&nPend?`<span class="badge" aria-label="${nPend} lançamentos sem sincronizar">${nPend}</span>`:''}
+      <b>${o.nome}</b>${ICO[o.ico]}</button>`;
+  }).join('');
+}
+$('#tiles').addEventListener('click', e=>{
+  const b=e.target.closest('[data-op]'); if(!b) return;
+  const o=OPS.find(x=>x.id===b.dataset.op);
+  if(b.getAttribute('aria-disabled')==='true'){ toast('Seu usuário não tem acesso a esta operação. Peça a um administrador.'); return; }
+  o.abrir();
+});
+$$('[data-voltar]').forEach(b=>b.addEventListener('click', ()=>{ pararScan(); if(b.dataset.voltar==='aud') abrirAuditorias(); else { renderTiles(); tela('sHome'); } }));
+
+/* ===== Leitura de código de barras =====
+   Câmera ao vivo quando o navegador permite (HTTPS ou o próprio computador); na rede local sem HTTPS,
+   abre a câmera do aparelho para tirar uma foto do código. */
+let zx=null, leitor=null, aoLer=null;
+function carregarZXing(){
+  if(window.ZXing) return Promise.resolve();
+  if(!zx) zx = new Promise((ok,falha)=>{ const s=document.createElement('script'); s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'; s.onload=ok; s.onerror=()=>{ zx=null; falha(new Error('Não foi possível carregar o leitor de código (sem internet?). Digite o código.')); }; document.head.appendChild(s); });
+  return zx;
+}
+function novoLeitor(){
+  const h = new Map(), F = ZXing.BarcodeFormat;
+  h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF]);
+  h.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  return new ZXing.BrowserMultiFormatReader(h);
+}
+async function lerCodigo(cb){
+  aoLer = cb;
+  try{ await carregarZXing(); }catch(e){ toast(e.message); return; }
+  if(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    $('#scan').hidden=false; $('#scanMsg').textContent='Aponte para o código de barras';
+    leitor = novoLeitor();
+    leitor.decodeFromConstraints({video:{facingMode:'environment'}}, $('#scanV'), (r)=>{ if(r){ const t=r.getText(); pararScan(); if(navigator.vibrate) navigator.vibrate(80); aoLer && aoLer(t); } })
+      .catch(()=>{ pararScan(); $('#foto').click(); });
+  } else {
+    $('#foto').value=''; $('#foto').click();
+  }
+}
+function pararScan(){ if(leitor){ try{ leitor.reset(); }catch(_){} leitor=null; } $('#scan').hidden=true; }
+$('#scanX').addEventListener('click', pararScan);
+$('#foto').addEventListener('change', async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f);
+  try{ const r = await novoLeitor().decodeFromImageUrl(url); aoLer && aoLer(r.getText()); }
+  catch(_){ toast('Não consegui ler o código na foto. Tente de novo mais perto, ou digite o código.'); }
+  finally{ URL.revokeObjectURL(url); }
+});
+
+/* ===== Consulta de produtos (somente leitura) ===== */
+function abrirConsulta(){
+  const un = S.unidades.length ? S.unidades : [{cod:S.user.unidade, nome:''}];
+  $('#cLoja').innerHTML = (un.length>1?'<option value="">Selecione a loja</option>':'') + un.map(u=>`<option value="${esc(u.cod)}">${esc(u.cod)}${u.nome?' — '+esc(u.nome):''}</option>`).join('');
+  $('#cRes').innerHTML=''; $('#cValor').value=''; tipoCons(); tela('sCons');
+}
+function tipoCons(){
+  const cod = $('[name="cTipo"]:checked').value==='codigo';
+  $('#cValorL').textContent = cod ? 'Código de barras ou código interno' : 'Descrição do produto';
+  $('#cValor').inputMode = cod ? 'numeric' : 'text'; $('#cCam').hidden = !cod;
+}
+$$('[name="cTipo"]').forEach(r=>r.addEventListener('change', ()=>{ tipoCons(); $('#cValor').value=''; $('#cValor').focus(); }));
+$('#cCam').addEventListener('click', ()=>lerCodigo(t=>{ $('#cValor').value=t; consultar(); }));
+$('#fCons').addEventListener('submit', e=>{ e.preventDefault(); consultar(); });
+async function consultar(){
+  const un=$('#cLoja').value, v=$('#cValor').value.trim(), tipo=$('[name="cTipo"]:checked').value;
+  if(!un){ toast('Selecione a loja da consulta.'); $('#cLoja').focus(); return; }
+  if(!v){ toast(tipo==='codigo'?'Leia ou digite o código.':'Digite parte da descrição.'); $('#cValor').focus(); return; }
+  $('#cRes').innerHTML='<div class="empty">Pesquisando…</div>';
+  try{
+    const d = await api('GET',`/api/pc/m/produtos?un=${encodeURIComponent(un)}&tipo=${tipo}&valor=${encodeURIComponent(v)}`);
+    S.cons = d.produtos;
+    if(!d.produtos.length){ $('#cRes').innerHTML=`<div class="card empty">Nenhum produto encontrado${tipo==='codigo'?' com esse código de barras ou código interno':''}.</div>`; return; }
+    if(d.produtos.length===1) return mostrarProduto(d.produtos[0], un);
+    $('#cRes').innerHTML = `<div class="card"><div class="msg" style="margin-bottom:6px">${d.produtos.length>=40?'Mostrando os 40 primeiros. Refine a descrição.':d.produtos.length+' produtos encontrados.'}</div>`
+      + d.produtos.map((p,i)=>`<button type="button" class="pick" data-p="${i}"><div class="pname">${esc(p.desc)}</div><div class="msg">Cód. ${esc(p.cod)} · EAN ${esc(p.ean)}${p.comp?' · '+esc(p.comp):''}</div></button>`).join('') + '</div>';
+  }catch(err){ $('#cRes').innerHTML=`<div class="alert bad">${esc(err.message)}</div>`; }
+}
+$('#cRes').addEventListener('click', e=>{ const b=e.target.closest('[data-p]'); if(b) mostrarProduto(S.cons[Number(b.dataset.p)], $('#cLoja').value); });
+function diasAte(v){ return Math.round((new Date(v+'T00:00:00') - new Date(hoje()+'T00:00:00'))/864e5); }
+function chipValidade(v){
+  const d=diasAte(v);
+  if(d<0) return `<span class="st bad">Vencido há ${-d} ${-d===1?'dia':'dias'}</span>`;
+  if(d<=7) return `<span class="st bad">${d===0?'Vence hoje':'Em '+d+(d===1?' dia':' dias')}</span>`;
+  if(d<=30) return `<span class="st">Em ${d} dias</span>`;
+  return `<span class="st ok">Em ${d} dias</span>`;
+}
+function mostrarProduto(p, un){
+  const of = p.oferta && (!p.vencOferta || p.vencOferta>=hoje());
+  const compras = p.compras.map((c,i)=>`<li><div class="grow"><div class="pname">${i===0?'Última compra':'Penúltima compra'}</div>
+      <div class="msg">${nf.format(c.q)} ${esc(p.un)} · ${c.origem==='nf'?'nota fiscal':'recebimento'} em ${fmtDate(c.data)}</div></div>
+      <div>${c.v?`<div style="text-align:right">${fmtDate(c.v)}</div>${chipValidade(c.v)}`:'<span class="msg">Sem validade</span>'}</div></li>`).join('');
+  $('#cRes').innerHTML = `<div class="card">
+    <div class="pname" style="font-size:18px">${esc(p.desc)}</div><div class="msg" style="margin-bottom:12px">${esc(p.comp)}${p.marca?' · '+esc(p.marca):''}</div>
+    <div class="kv">
+      <div><span class="k">Código interno</span><span class="v">${esc(p.cod)}</span></div>
+      <div><span class="k">Código de barras</span><span class="v">${esc(p.ean)}</span></div>
+      <div><span class="k">Unidade</span><span class="v">${esc(p.un)}${p.qemb>1?` <span class="msg">(${esc(p.emb)} c/ ${nf.format(p.qemb)})</span>`:''}</span></div>
+      <div><span class="k">Estoque</span><span class="v">${p.emAuditoria?'<span class="msg">Em auditoria</span>':nf.format(p.estoque)+' '+esc(p.un)}</span></div>
+      <div><span class="k">Preço de venda</span><span class="v">${brl.format(p.preco)}</span></div>
+      <div><span class="k">Oferta</span><span class="v">${of?'Sim'+(p.vencOferta?' até '+fmtDate(p.vencOferta):''):'Não'}</span></div>
+    </div>
+    ${compras?`<ul class="list" style="margin-top:12px">${compras}</ul>`:'<p class="msg" style="margin-top:12px">Sem compras registradas no RP Info.</p>'}
+    ${S.user.podeMarcar?`<label class="switch" style="border-top:1px solid var(--line);margin-top:8px"><span><b>Marcar para rebaixa</b><br><span class="msg">Entra no filtro "Marcados" da Rebaixa na versão web.</span></span><input type="checkbox" role="switch" id="cMarc"${p.marcado?' checked':''}></label>`
+      : `<p class="msg" style="margin-top:8px">${p.marcado?'Produto marcado para rebaixa.':'Consulta somente leitura.'}</p>`}
+  </div>${S.cons.length>1?'<button class="btn ghost block" type="button" id="cVoltarLista">Voltar à lista</button>':''}`;
+  const m=$('#cMarc');
+  if(m) m.addEventListener('change', async ()=>{
+    try{ await api('POST','/api/pc/m/marcar',{un, cod:p.cod, marcado:m.checked}); p.marcado=m.checked; toast(m.checked?'Produto marcado para rebaixa.':'Marcação removida.'); }
+    catch(err){ m.checked=!m.checked; toast(err.message); }
+  });
+  const vl=$('#cVoltarLista'); if(vl) vl.addEventListener('click', ()=>{ const l=S.cons; S.cons=null; $('#cRes').innerHTML=''; S.cons=l; $('#cRes').innerHTML = `<div class="card">`+l.map((x,i)=>`<button type="button" class="pick" data-p="${i}"><div class="pname">${esc(x.desc)}</div><div class="msg">Cód. ${esc(x.cod)} · EAN ${esc(x.ean)}</div></button>`).join('')+'</div>'; });
+}
+
+/* ===== Auditorias ===== */
+const fimPrazo = a => `${a.prazo} ${a.horaCorte||'23:59'}`;
+const corteAtingido = a => `${hoje()} ${agoraHM()}` > fimPrazo(a);
+async function abrirAuditorias(){
+  tela('sAud'); renderAuds();
+  await importar(true);
+}
+async function importar(silencioso){
+  $('#aImp').disabled = true; $('#aImp').innerHTML = `${ICO.refresh} Importando…`;
+  try{
+    const d = await api('GET','/api/pc/m/auditorias');
+    local.auditorias = d.auditorias; gravarLocal();
+    if(!silencioso) toast(`${d.auditorias.length} ${d.auditorias.length===1?'auditoria aberta':'auditorias abertas'} para você.`);
+  }catch(err){ toast((local.auditorias.length?'Sem conexão: mostrando as auditorias guardadas no aparelho. ':'')+err.message); }
+  finally{ $('#aImp').disabled=false; $('#aImp').innerHTML = `${ICO.refresh} Importar auditorias`; renderAuds(); }
+}
+$('#aRef').addEventListener('click', ()=>importar(false));
+$('#aImp').addEventListener('click', ()=>importar(false));
+$('#tabTodos').addEventListener('click', ()=>{ S.tab='todos'; renderAuds(); });
+$('#tabPend').addEventListener('click', ()=>{ S.tab='pend'; renderAuds(); });
+function renderAuds(){
+  $('#tabTodos').setAttribute('aria-selected', S.tab==='todos'); $('#tabPend').setAttribute('aria-selected', S.tab==='pend');
+  /* Auditorias com lançamentos guardados mas que saíram da lista do servidor (processadas) continuam visíveis. */
+  const ids = new Set(local.auditorias.map(a=>String(a.id)));
+  const orfas = Object.keys(local.lancs).filter(k=>!ids.has(k) && pendentes(k));
+  let lista = local.auditorias.slice();
+  if(S.tab==='pend') lista = lista.filter(a=>pendentes(a.id) || a.status==='Aguardando contagem');
+  if(!lista.length && !orfas.length){
+    $('#aLista').innerHTML = `<div class="empty">${S.tab==='pend'?'Nenhuma auditoria com lançamentos pendentes.':'Nenhuma auditoria aberta para você.<br>Use "Importar auditorias" para buscar novas tarefas.'}</div>`; return;
+  }
+  $('#aLista').innerHTML = lista.map(a=>{
+    const pend=pendentes(a.id), erros=(local.lancs[a.id]||[]).filter(l=>l.status==='erro').length, sinc=local.sinc[a.id];
+    const bloq = corteAtingido(a);
+    return `<article class="card"><div class="aud-h"><div class="t">
+        <div class="dt">${ICO.back.replace('<svg','<svg style="width:18px;height:18px;transform:rotate(180deg)"')} ${fmtCurta(a.criadaEm)}</div>
+        <div class="nm">${esc(a.titulo)}</div>
+        <div class="sub">${esc(a.unidade)} — ${esc(a.unidadeNome)}</div>
+        <div class="sub">Final: ${fmtDate(a.prazo)}${a.horaCorte?' · corte '+esc(a.horaCorte):''}${bloq?' <b style="color:var(--red)">(encerrado)</b>':''}</div>
+        <div class="sub">Usuário: ${esc(a.responsavelNome)} · <span class="st${a.status==='Contagem'?' ok':''}">${esc(a.status)}</span></div>
+      </div><div class="tot"><div><span class="a">total</span> ${a.auditados}/${a.totalItens}</div><div><span class="f">falha</span> ${erros}</div>
+        ${pend?`<div class="msg">${pend} a enviar</div>`:sinc?`<div class="ok-mark" title="Sincronizada em ${esc(sinc)}">${ICO.check}Sincronizada</div>`:''}</div></div>
+      <div class="acts">
+        <button type="button" data-a="info" data-id="${a.id}" aria-label="Detalhes da auditoria">${ICO.info}</button>
+        <button type="button" data-a="limpar" data-id="${a.id}" aria-label="Descartar lançamentos não sincronizados"${pend?'':' disabled'}>${ICO.lixo}</button>
+        <button type="button" data-a="sinc" data-id="${a.id}" aria-label="Sincronizar auditoria"${pend?'':' disabled'}>${ICO.enviar}</button>
+        <button type="button" data-a="lancar" data-id="${a.id}" aria-label="Lançar contagem">${ICO.mais}</button>
+      </div></article>`;
+  }).join('') + orfas.map(k=>`<div class="alert warn">A auditoria ${esc(k)} não está mais aberta para você e tem ${pendentes(k)} lançamentos não enviados. <button class="btn ghost" type="button" data-a="limpar" data-id="${esc(k)}" style="min-height:40px;margin-top:8px">Descartar</button></div>`).join('');
+}
+$('#aLista').addEventListener('click', async e=>{
+  const b=e.target.closest('[data-a]'); if(!b) return;
+  const id=b.dataset.id, a=local.auditorias.find(x=>String(x.id)===id);
+  if(b.dataset.a==='info'){
+    alert(`${a.titulo}\nCriada em ${fmtDate(a.criadaEm)}\nPrazo final: ${fmtDate(a.prazo)}${a.horaCorte?' às '+a.horaCorte:''}\nLoja: ${a.unidade} — ${a.unidadeNome}\nStatus: ${a.status}\nProdutos: ${a.totalItens} (${a.auditados} contados)\n${a.pedirValidade?'Pede validade e lote':'Sem validade'}\n${a.acumular?'Lançamentos somam na mesma validade/lote':'Lançamento substitui a mesma validade/lote'}`);
+  } else if(b.dataset.a==='limpar'){
+    const n=pendentes(id);
+    if(!confirm(`Descartar ${n} ${n===1?'lançamento não sincronizado':'lançamentos não sincronizados'}? Eles não serão enviados.`)) return;
+    local.lancs[id]=(local.lancs[id]||[]).filter(l=>l.status==='ok'); gravarLocal(); renderAuds();
+  } else if(b.dataset.a==='sinc'){ await sincronizar(id); renderAuds(); }
+  else if(b.dataset.a==='lancar') abrirLancamento(a);
+});
+
+async function sincronizar(id){
+  const enviar=(local.lancs[id]||[]).filter(l=>l.status!=='ok');
+  if(!enviar.length){ toast('Nada a sincronizar.'); return; }
+  try{
+    const d = await api('POST',`/api/pc/m/auditorias/${id}/sincronizar`,{lancamentos:enviar.map(({id,cod,q,v,lote,data,hora})=>({id,cod,q,v,lote,data,hora}))});
+    const ok=new Set(d.aceitos), ruim=new Map(d.rejeitados.map(r=>[r.id,r.motivo]));
+    local.lancs[id].forEach(l=>{ if(ok.has(l.id)){ l.status='ok'; delete l.motivo; } else if(ruim.has(l.id)){ l.status='erro'; l.motivo=ruim.get(l.id); } });
+    const i=local.auditorias.findIndex(x=>String(x.id)===String(id)); if(i>=0) local.auditorias[i]=d.auditoria;
+    if(!pendentes(id)) local.sinc[id]=`${fmtDate(hoje())} ${agoraHM()}`;
+    gravarLocal();
+    toast(ruim.size ? `${ok.size} enviados, ${ruim.size} com falha. Veja o motivo em cada lançamento.` : `Auditoria sincronizada: ${ok.size} ${ok.size===1?'lançamento enviado':'lançamentos enviados'}.`);
+  }catch(err){ toast('Não foi possível sincronizar: '+err.message+' Os lançamentos continuam guardados no aparelho.'); }
+}
+
+/* ===== Lançamento de contagem ===== */
+async function abrirLancamento(a){
+  if(a.status==='Aguardando contagem'){
+    if(!confirm(`Aceitar a auditoria "${a.titulo}"?\nAo aceitar, ela passa para Contagem.`)) return;
+    try{ const d=await api('POST',`/api/pc/m/auditorias/${a.id}/aceitar`); Object.assign(a, d.auditoria); gravarLocal(); }
+    catch(err){ toast('Não foi possível aceitar: '+err.message); return; }
+  }
+  S.aud=a; S.prod=null;
+  $('#xTit').textContent=a.titulo; $('#xCod').value=''; $('#xPick').innerHTML=''; $('#fLanc').hidden=true; $('#xCodE').textContent='';
+  tipoLanc(); renderLanc(); tela('sLanc');
+}
+function tipoLanc(){
+  const cod=$('[name="xTipo"]:checked').value==='codigo';
+  $('#xCodL').textContent = cod ? 'Código de barras ou código interno' : 'Descrição do produto';
+  $('#xCod').inputMode = cod ? 'numeric' : 'text'; $('#xCam').hidden=!cod; $('#xPick').innerHTML='';
+}
+$$('[name="xTipo"]').forEach(r=>r.addEventListener('change', ()=>{ tipoLanc(); $('#xCod').value=''; $('#xCod').focus(); }));
+$('#xCam').addEventListener('click', ()=>lerCodigo(t=>{ $('#xCod').value=t; achar(); }));
+$('#fProd').addEventListener('submit', e=>{ e.preventDefault(); achar(); });
+let ft=null;
+$('#xCod').addEventListener('input', ()=>{ if($('[name="xTipo"]:checked').value==='descricao'){ clearTimeout(ft); ft=setTimeout(achar,250); } });
+const semAcento = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+/* Procura só entre os produtos da auditoria: código de barras primeiro, depois o código interno. */
+function achar(){
+  const a=S.aud, v=$('#xCod').value.trim(); $('#xCodE').textContent='';
+  if(!v){ $('#xPick').innerHTML=''; return; }
+  if($('[name="xTipo"]:checked').value==='codigo'){
+    const sem0=v.replace(/^0+/,'');
+    const it = a.itens.find(i=>i.ean && i.ean.replace(/^0+/,'')===sem0) || a.itens.find(i=>i.cod===v);
+    if(!it){ $('#xCodE').textContent='Produto não está nesta auditoria. Confira o código ou pesquise pela descrição.'; if(navigator.vibrate) navigator.vibrate([60,60,60]); return; }
+    escolher(it);
+  } else {
+    const t=semAcento(v).split(/\s+/);
+    const l=a.itens.filter(i=>t.every(x=>semAcento(i.desc+' '+i.cod).includes(x))).slice(0,30);
+    $('#xPick').innerHTML = l.length ? l.map(i=>`<button type="button" class="pick" data-it="${esc(i.cod)}"><div class="pname">${esc(i.desc)}</div><div class="msg">Cód. ${esc(i.cod)} · EAN ${esc(i.ean)}</div></button>`).join('') : '<p class="msg">Nenhum produto desta auditoria com essa descrição.</p>';
+  }
+}
+$('#xPick').addEventListener('click', e=>{ const b=e.target.closest('[data-it]'); if(b) escolher(S.aud.itens.find(i=>i.cod===b.dataset.it)); });
+function escolher(it){
+  const a=S.aud; S.prod=it; $('#xPick').innerHTML='';
+  $('#xProd').innerHTML=`<b>${esc(it.desc)}</b><br>Cód. ${esc(it.cod)} · ${esc(it.un)}`;
+  $('#xQ').value=''; $('#xV').value=''; $('#xL').value=''; ['xQ','xV'].forEach(i=>$('#'+i).classList.remove('invalid')); $('#xQE').textContent=$('#xVE').textContent='';
+  /* Validade e lote seguem a regra da auditoria (Solicitar data de validade). */
+  $('#xV').disabled = $('#xL').disabled = !a.pedirValidade;
+  $('#xVM').textContent = !a.pedirValidade ? 'Esta auditoria não pede validade.' : it.exigeValidade ? 'Obrigatória para este produto.' : 'Opcional: produto sem validade registrada no recebimento.';
+  $('#fLanc').hidden=false; $('#xQ').focus();
+}
+$('#xCanc').addEventListener('click', ()=>{ S.prod=null; $('#fLanc').hidden=true; $('#xCod').value=''; $('#xCod').focus(); });
+$('#fLanc').addEventListener('submit', e=>{
+  e.preventDefault();
+  const a=S.aud, it=S.prod; if(!it) return;
+  if(corteAtingido(a)){ toast(`Horário de corte atingido (${fmtDate(a.prazo)}${a.horaCorte?' às '+a.horaCorte:''}). Não é mais possível lançar.`); return; }
+  const q=parseNum($('#xQ').value), v=$('#xV').value, lote=$('#xL').value.trim();
+  $('#xQE').textContent=$('#xVE').textContent=''; ['xQ','xV'].forEach(i=>$('#'+i).classList.remove('invalid'));
+  if($('#xQ').value.trim()==='' || isNaN(q) || q<0){ $('#xQ').classList.add('invalid'); $('#xQE').textContent='Informe a quantidade contada.'; $('#xQ').focus(); return; }
+  if(a.pedirValidade && it.exigeValidade && !v){ $('#xV').classList.add('invalid'); $('#xVE').textContent='Informe a data de validade.'; $('#xV').focus(); return; }
+  const l={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), cod:it.cod, desc:it.desc, un:it.un, q, v:a.pedirValidade?(v||null):null, lote:a.pedirValidade?lote:'', data:hoje(), hora:agoraHM(), status:'pendente'};
+  (local.lancs[a.id]=local.lancs[a.id]||[]).unshift(l); delete local.sinc[a.id]; gravarLocal();
+  if(navigator.vibrate) navigator.vibrate(40);
+  toast(`Lançado: ${nf.format(q)} ${it.un}${l.v?' · val. '+fmtDate(l.v):''}. Sincronize ao terminar.`);
+  S.prod=null; $('#fLanc').hidden=true; $('#xCod').value=''; renderLanc(); $('#xCod').focus();
+});
+function renderLanc(){
+  const a=S.aud, ls=local.lancs[a.id]||[], pend=pendentes(a.id);
+  $('#xAviso').innerHTML = corteAtingido(a) ? `<div class="alert bad">Horário de corte atingido (${fmtDate(a.prazo)}${a.horaCorte?' às '+esc(a.horaCorte):''}): lançamentos bloqueados.</div>`
+    : a.horaCorte ? `<div class="alert warn">Lançamentos até ${fmtDate(a.prazo)} às ${esc(a.horaCorte)}.</div>` : '';
+  $('#xResumo').textContent = `${ls.length} ${ls.length===1?'lançamento':'lançamentos'} · ${pend} a enviar`;
+  $('#xLista').innerHTML = ls.length ? ls.map(l=>`<li><div class="grow"><div class="pname">${esc(l.desc)}</div>
+      <div class="msg">${nf.format(l.q)} ${esc(l.un)}${l.v?' · val. '+fmtDate(l.v):''}${l.lote?' · lote '+esc(l.lote):''} · ${fmtDate(l.data)} ${esc(l.hora)}</div>
+      ${l.status==='ok'?'<span class="st ok">Sincronizado</span>':l.status==='erro'?`<span class="st bad">Falha: ${esc(l.motivo)}</span>`:'<span class="st">A enviar</span>'}</div>
+      ${l.status!=='ok'?`<button type="button" class="x" data-del="${esc(l.id)}" aria-label="Excluir lançamento de ${esc(l.desc)}">${ICO.x}</button>`:''}</li>`).join('')
+    : '<li class="msg">Nenhum lançamento ainda. Leia ou digite o código do produto.</li>';
+  $('#xSync').disabled = !pend;
+  $('#xSync').innerHTML = `${ICO.enviar} Sincronizar auditoria${pend?` (${pend})`:''}`;
+}
+$('#xLista').addEventListener('click', e=>{
+  const b=e.target.closest('[data-del]'); if(!b) return;
+  const ls=local.lancs[S.aud.id]; local.lancs[S.aud.id]=ls.filter(l=>l.id!==b.dataset.del); gravarLocal(); renderLanc();
+});
+$('#xSync').addEventListener('click', async ()=>{ $('#xSync').disabled=true; await sincronizar(S.aud.id); const a=local.auditorias.find(x=>String(x.id)===String(S.aud.id)); if(a) S.aud=a; renderLanc(); });
+
+/* ===== Configuração da conexão ===== */
+let voltarConf = 'sLogin', editando = null;
+function abrirConf(){
+  voltarConf = S.user ? 'sHome' : 'sLogin';
+  $('#cfTempo').value = CF.tempo; renderConexoes(); tela('sConf'); testar();
+}
+$('#lConf').addEventListener('click', abrirConf);
+$('#hConf').addEventListener('click', abrirConf);
+$('#cfVoltar').addEventListener('click', ()=>{ if(voltarConf==='sHome' && S.user){ renderTiles(); tela('sHome'); } else telaLogin(); });
+function renderConexoes(){
+  $('#cfLista').innerHTML = CF.conexoes.map(c=>`<div class="conn">
+    <button type="button" class="grow" data-edit="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}"><div class="nm">${esc(c.nome)}</div><div class="url">${esc(urlConn(c))}</div>${c.usuario?`<div class="msg">Usuário: ${esc(c.usuario)}</div>`:''}</button>
+    <label class="tg"><input type="checkbox" role="switch" data-ativar="${esc(c.id)}"${c.id===CF.ativa?' checked':''} aria-label="Usar ${esc(c.nome)}"><span></span></label></div>`).join('');
+}
+$('#cfLista').addEventListener('change', e=>{
+  const t=e.target.closest('[data-ativar]'); if(!t) return;
+  if(!t.checked){ t.checked=true; return; }          // sempre há uma conexão ativa
+  const id=t.dataset.ativar; if(id===CF.ativa) return;
+  if(S.user){
+    const pend = Object.values(local.lancs).flat().filter(l=>l.status!=='ok').length;
+    if(!confirm(`Trocar de servidor encerra a sessão atual.${pend?` Os ${pend} lançamentos não sincronizados continuam guardados para este servidor.`:''} Continuar?`)){ renderConexoes(); return; }
+    S.token=null; S.user=null; try{ localStorage.removeItem('pcm_sessao'); }catch(_){}
+    voltarConf='sLogin';
+  }
+  CF.ativa=id; gravarConexoes(); renderConexoes(); testar();
+});
+$('#cfLista').addEventListener('click', e=>{ const b=e.target.closest('[data-edit]'); if(b) abrirConn(CF.conexoes.find(c=>c.id===b.dataset.edit)); });
+$('#cfNovo').addEventListener('click', ()=>abrirConn(null));
+$('#cfTempoS').addEventListener('click', ()=>{
+  const n=Number($('#cfTempo').value);
+  if(!Number.isInteger(n) || n<1 || n>60){ $('#cfTempo').classList.add('invalid'); toast('Informe de 1 a 60 segundos.'); return; }
+  $('#cfTempo').classList.remove('invalid'); CF.tempo=n; gravarConexoes(); toast('Tempo limite salvo.');
+});
+$('#cfTestar').addEventListener('click', testar);
+async function testar(){
+  const c=conn(), url=urlConn(c), box=$('#cfStatus');
+  box.innerHTML = `<b>${esc(c.nome)}</b><p class="msg">Testando ${esc(url)}…</p>`;
+  const ctl = new AbortController(), tm = setTimeout(()=>ctl.abort(), CF.tempo*1000);
+  try{
+    const r = await fetch(base()+'/api/pc/m/status', {cache:'no-store', signal:ctl.signal});
+    const d = await r.json();
+    if(!r.ok || d.sistema!=='Prazo Certo') throw new Error('o endereço respondeu, mas não é um servidor Prazo Certo');
+    box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:19px">${esc(d.sistema)}</b><span class="st ok">Conectado</span></div>
+      <dl class="info"><dt>Versão:</dt><dd>${esc(d.versao)}</dd><dt>Mensagem:</dt><dd>${esc(d.mensagem)}</dd><dt>Hora do servidor:</dt><dd>${esc(d.horaServidor)}</dd>
+      <dt>Lojas sincronizadas:</dt><dd>${esc(d.lojasSincronizadas)}</dd><dt>Última sincronização:</dt><dd>${esc(d.ultimaSincronizacao||'—')}</dd>
+      <dt>Sessões ativas:</dt><dd>${esc(d.sessoesAtivas)}</dd><dt>Url:</dt><dd>${esc(url)}</dd></dl>`;
+  }catch(err){
+    const m = err.name==='AbortError' ? `sem resposta em ${CF.tempo} s` : err.message==='Failed to fetch' ? 'servidor inacessível (confira endereço, porta e se está na mesma rede)' : err.message;
+    box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:19px">${esc(c.nome)}</b><span class="st bad">Sem conexão</span></div><p class="msg" style="margin:0">${esc(url)}: ${esc(m)}.</p>`;
+  }finally{ clearTimeout(tm); }
+}
+function abrirConn(c){
+  editando = c;
+  $('#cnTit').textContent = c ? 'Editar conexão' : 'Nova conexão';
+  $('#cnNome').value = c?c.nome:''; $('#cnHost').value = c?c.host:''; $('#cnPorta').value = c?(c.porta||''):'8080';
+  $('#cnHttps').checked = !!(c && c.https); $('#cnUser').value = c?(c.usuario||''):''; $('#cnSenha').value = c?(c.senha||''):''; $('#cnLembrar').checked = !!(c && c.senha);
+  $('#cnExcluir').hidden = !c || CF.conexoes.length<2;
+  $$('#fConn .err').forEach(x=>x.textContent=''); $$('#fConn .invalid').forEach(x=>x.classList.remove('invalid'));
+  tela('sConn'); $('#cnNome').focus();
+}
+$('#cnVoltar').addEventListener('click', ()=>{ renderConexoes(); tela('sConf'); });
+$('#fConn').addEventListener('submit', e=>{
+  e.preventDefault();
+  $$('#fConn .err').forEach(x=>x.textContent=''); $$('#fConn .invalid').forEach(x=>x.classList.remove('invalid'));
+  const bad=(id,m)=>{ $('#'+id).classList.add('invalid'); $('#'+id+'E').textContent=m; ok=false; };
+  let ok=true;
+  const nome=$('#cnNome').value.trim(), host=$('#cnHost').value.trim().replace(/^https?:\/\//i,'').replace(/[\/:].*$/,''), porta=$('#cnPorta').value.trim();
+  if(!nome) bad('cnNome','Informe um nome para a conexão.');
+  if(!/^[a-z0-9.-]+$/i.test(host)) bad('cnHost','Informe o IP ou o nome do servidor, sem http://.');
+  if(porta && !(/^\d+$/.test(porta) && +porta>0 && +porta<65536)) bad('cnPorta','Porta de 1 a 65535.');
+  if(!ok) return;
+  const senha = $('#cnLembrar').checked ? $('#cnSenha').value : '';
+  const dados = {nome, host, porta, https:$('#cnHttps').checked, usuario:$('#cnUser').value.trim(), senha};
+  if(editando) Object.assign(editando, dados);
+  else { const n={id:'c'+Date.now().toString(36), ...dados}; CF.conexoes.push(n); }
+  gravarConexoes(); renderConexoes(); tela('sConf'); testar();
+  toast(editando?'Conexão atualizada.':'Conexão cadastrada. Ative a chave para usá-la.');
+});
+$('#cnExcluir').addEventListener('click', ()=>{
+  if(!editando || !confirm(`Excluir a conexão "${editando.nome}"?`)) return;
+  if(editando.id===CF.ativa && S.user){ toast('Esta é a conexão em uso. Ative outra antes de excluir.'); return; }
+  CF.conexoes = CF.conexoes.filter(c=>c!==editando);
+  if(CF.ativa===editando.id) CF.ativa = CF.conexoes[0].id;
+  gravarConexoes(); renderConexoes(); tela('sConf'); testar(); toast('Conexão excluída.');
+});
+/* Exportar/importar: leva as conexões para outro aparelho, sem senhas. */
+$('#cfExp').addEventListener('click', ()=>{
+  const dados = {app:'prazo-certo-mobile', versao:1, tempo:CF.tempo, conexoes:CF.conexoes.map(({id,nome,host,porta,https,usuario})=>({id,nome,host,porta,https,usuario}))};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(dados,null,2)],{type:'application/json'}));
+  a.download='prazo-certo-conexoes.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('Configuração exportada (sem senhas).');
+});
+$('#cfImp').addEventListener('click', ()=>{ $('#cfArq').value=''; $('#cfArq').click(); });
+$('#cfArq').addEventListener('change', async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(d.app!=='prazo-certo-mobile' || !Array.isArray(d.conexoes)) throw new Error('arquivo não é uma configuração do Prazo Certo');
+    let n=0;
+    d.conexoes.forEach(c=>{
+      if(!c || !/^[a-z0-9.-]+$/i.test(String(c.host||''))) return;
+      const ex = CF.conexoes.find(x=>urlConn(x)===urlConn(c));
+      const reg = {nome:String(c.nome||c.host), host:String(c.host), porta:String(c.porta||''), https:!!c.https, usuario:String(c.usuario||'')};
+      if(ex) Object.assign(ex, reg); else CF.conexoes.push({id:'c'+Date.now().toString(36)+n, senha:'', ...reg});
+      n++;
+    });
+    if(Number(d.tempo)>0) CF.tempo=Number(d.tempo);
+    gravarConexoes(); $('#cfTempo').value=CF.tempo; renderConexoes(); toast(`${n} ${n===1?'conexão importada':'conexões importadas'}.`);
+  }catch(err){ toast('Não foi possível importar: '+err.message+'.'); }
+});
+
+/* ===== Início ===== */
+const ses = lerSessao();
+if(ses && ses.token && ses.conn===CF.ativa){ S.token=ses.token; S.user=ses.user; iniciar(); }
+else telaLogin();
+})();
+</script>
+</body>
+</html>

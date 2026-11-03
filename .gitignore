@@ -1,0 +1,12 @@
+# Credenciais (ERP, banco, chave da IA): ficam só no servidor
+config.json
+
+# Dados das lojas, usuários e cache da sincronização
+dados/
+
+# Pontos de restauração locais (contêm cópias do config.json)
+backups/
+
+# Temporários
+_t.html
+*.tmp

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro de Produtos</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-marca">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg>
+      </span>
+      <div>
+        <h1>Cadastro de Produtos</h1>
+        <p class="sub">Integração com ERP RP Info</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="conteudo">
+    <section class="painel barra-sinc">
+      <div class="campo">
+        <label for="unidade">Unidade</label>
+        <select id="unidade" disabled><option>Carregando…</option></select>
+      </div>
+      <div class="sinc-info">
+        <span class="rotulo">Última sincronização</span>
+        <span id="ultimaSinc" class="valor">—</span>
+      </div>
+      <button id="btnSincronizar" class="btn btn-primario" disabled>
+        <svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>
+        <span>Sincronizar</span>
+      </button>
+    </section>
+
+    <section id="progresso" class="painel progresso" hidden>
+      <div class="progresso-topo">
+        <strong id="progFase">Iniciando…</strong>
+        <span id="progTexto"></span>
+      </div>
+      <div class="trilho"><div id="progBarra" class="barra"></div></div>
+    </section>
+
+    <div id="aviso" class="aviso" hidden></div>
+
+    <section class="kpis">
+      <div class="kpi"><span class="kpi-rotulo">Produtos</span><span id="kpiTotal" class="kpi-valor">0</span></div>
+      <div class="kpi"><span class="kpi-rotulo">Ativos</span><span id="kpiAtivos" class="kpi-valor">0</span></div>
+      <div class="kpi"><span class="kpi-rotulo">Em oferta</span><span id="kpiOferta" class="kpi-valor">0</span></div>
+      <div class="kpi"><span class="kpi-rotulo">Estoque negativo</span><span id="kpiNegativo" class="kpi-valor alerta">0</span></div>
+    </section>
+
+    <section class="painel">
+      <div class="filtros">
+        <div class="campo campo-busca">
+          <label for="busca">Pesquisar</label>
+          <input id="busca" type="search" placeholder="Código, código de barras, descrição ou marca" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="fDepto">Departamento</label>
+          <select id="fDepto"><option value="">Todos</option></select>
+        </div>
+        <div class="campo">
+          <label for="fSituacao">Situação</label>
+          <select id="fSituacao">
+            <option value="">Todas</option>
+            <option value="ativo">Ativos</option>
+            <option value="inativo">Inativos</option>
+            <option value="oferta">Em oferta</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="fEstoque">Estoque</label>
+          <select id="fEstoque">
+            <option value="">Todos</option>
+            <option value="positivo">Positivo</option>
+            <option value="zerado">Zerado</option>
+            <option value="negativo">Negativo</option>
+          </select>
+        </div>
+        <button id="btnExportar" class="btn btn-secundario" disabled>Exportar CSV</button>
+      </div>
+
+      <div class="tabela-wrap">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th data-campo="Codigo" class="num">Código</th>
+              <th data-campo="CodigoBarras">Cód. barras</th>
+              <th data-campo="Descricao">Descrição</th>
+              <th data-campo="Marca">Marca</th>
+              <th data-campo="Departamento">Departamento</th>
+              <th data-campo="_un">Un.</th>
+              <th data-campo="Preco" class="num">Preço</th>
+              <th data-campo="Estoque" class="num">Estoque</th>
+              <th data-campo="CustoMedio" class="num">Custo médio</th>
+              <th data-campo="Margem" class="num">Margem</th>
+              <th data-campo="Ativo">Situação</th>
+            </tr>
+          </thead>
+          <tbody id="linhas"></tbody>
+        </table>
+        <div id="vazio" class="vazio" hidden></div>
+      </div>
+
+      <div class="paginacao">
+        <span id="contagem"></span>
+        <div class="pag-botoes">
+          <button id="pagAnterior" class="btn btn-secundario btn-peq">Anterior</button>
+          <span id="pagInfo"></span>
+          <button id="pagProxima" class="btn btn-secundario btn-peq">Próxima</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="fundoDetalhe" class="fundo" hidden></div>
+  <aside id="detalhe" class="detalhe" aria-hidden="true">
+    <div class="detalhe-topo">
+      <div>
+        <span id="detCodigo" class="det-codigo"></span>
+        <h2 id="detTitulo"></h2>
+      </div>
+      <button id="detFechar" class="btn-icone" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="detCorpo" class="detalhe-corpo"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

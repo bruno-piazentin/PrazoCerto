@@ -1,0 +1,30 @@
+{
+    "erp":  {
+                "baseUrl":  "http://SERVIDOR-DO-ERP:PORTA",
+                "usuario":  "",
+                "senha":  ""
+            },
+    "servidor":  {
+                     "porta":  8080,
+                     "rede":  false
+                 },
+    "sincronizacao":  {
+                          "paralelismo":  8
+                      },
+    "prazoCerto":  {
+                       "mesesValidade":  12
+                   },
+    "ia":  {
+               "apiKey":  "",
+               "modelo":  "claude-opus-5-5",
+               "buscaWeb":  true,
+               "raioKm":  30
+           },
+    "banco":  {
+                  "host":  "localhost",
+                  "porta":  5432,
+                  "banco":  "prazocerto",
+                  "usuario":  "prazocerto",
+                  "senha":  ""
+              }
+}
