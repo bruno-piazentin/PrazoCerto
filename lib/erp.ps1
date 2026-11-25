@@ -76,6 +76,41 @@ function Invoke-Erp($Sessao, [string]$Caminho) {
     return $r
 }
 
+# POST autenticado ($Corpo e serializado aqui). Mesma renovacao de token do GET.
+function Invoke-ErpPost($Sessao, [string]$Caminho, $Corpo) {
+    if (-not $Sessao.Token -or (Get-Date) -ge $Sessao.Expira) { Connect-Erp $Sessao }
+    $txt = $Json.Serialize($Corpo)
+    $r = Invoke-ErpHttp $Sessao 'POST' $Caminho $txt
+    if ($r.Status -eq 401 -or $r.Status -eq 403) {
+        Connect-Erp $Sessao
+        $r = Invoke-ErpHttp $Sessao 'POST' $Caminho $txt
+    }
+    return $r
+}
+
+# Le a resposta do ERP aceitando os dois formatos: { response: { status, messages, content } } e
+# { status, messages, content } (o /v1.6/pendest/incluir documenta o segundo).
+function Read-RespostaErp($Resp) {
+    $obj = $null
+    try { $obj = $Json.DeserializeObject($Resp.Body) } catch { }
+    $o = $obj
+    if ($obj -is [System.Collections.IDictionary] -and $obj.ContainsKey('response')) { $o = $obj['response'] }
+    $ok = $Resp.Status -eq 200 -and $o -is [System.Collections.IDictionary] -and [string]$o['status'] -eq 'ok'
+    $msgs = @()
+    if ($o -is [System.Collections.IDictionary]) {
+        foreach ($m in @($o['messages'])) { if ($m -is [System.Collections.IDictionary] -and $m['message']) { $msgs += [string]$m['message'] } }
+        if (-not $msgs.Count -and $o['message']) { $msgs += [string]$o['message'] }
+    }
+    if (-not $msgs.Count) {
+        $bruto = ([string]$Resp.Body).Trim()
+        if ($bruto.Length -gt 400) { $bruto = $bruto.Substring(0, 400) + '...' }
+        $msgs += "HTTP $($Resp.Status)$(if ($bruto) { ": $bruto" })"
+    }
+    $conteudo = $null
+    if ($o -is [System.Collections.IDictionary]) { $conteudo = $o['content'] }
+    return @{ ok = $ok; mensagem = ($msgs -join ' | '); content = $conteudo }
+}
+
 # GET autenticado que exige response.status = ok; devolve o objeto desserializado.
 function Get-ErpDados($Sessao, [string]$Caminho) {
     $r = Invoke-Erp $Sessao $Caminho

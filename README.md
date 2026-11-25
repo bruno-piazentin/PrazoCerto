@@ -87,7 +87,16 @@ Câmera: leitura ao vivo exige HTTPS (ou o próprio PC). Pela rede local em HTTP
 
 Compartilhado entre web e celular, em `dados/` (JSON, até a etapa do banco): `pc_usuarios.json` (senhas com hash PBKDF2), `pc_auditorias.json` (com revisão: se o celular gravou antes, a web recarrega) e `pc_marcacoes.json`.
 
-Ainda locais (sem banco de dados): motivos, movimentos, o histórico de contagens aprovadas e os lotes/estoque ajustados ao processar auditorias. Os envios ao RP Info (marcação e auditoria) só são registrados na tela, sem gravar nada no ERP.
+Ainda locais (sem banco de dados): motivos, movimentos, o histórico de contagens aprovadas e os lotes/estoque ajustados ao processar auditorias. Os envios de marcação e auditoria ao RP Info só são registrados na tela, sem gravar nada no ERP.
+
+## Rebaixe → pendência de estoque no RP Info
+
+Cada rebaixe (tela Movimento > Rebaixe, ou pela Val) é gravado em `dados/pc_rebaixes.json` e enviado ao ERP (`lib/rebaixe.ps1`):
+- `POST /v1.4/pendest/incluir` (o ERP 5.0.3.029 responde 404 na v1.5 e na v1.6) com documento PES **8420** ("Pendência De Produtos - Data Curta"), pendência **400**, tipo `OU`, unidade de origem e de destino iguais à loja aberta, sem entidade e sem espécie. Cada produto vai com a quantidade (`quantidadeUnitaria`), o **novo preço** (`valor`) e a validade (`dataValidade`);
+- o documento tem os comportamentos SR e SX: a validade é obrigatória e não pode ser anterior a hoje. Se um item tiver data inválida, o ERP recusa o lançamento inteiro. Por isso o formulário tem a coluna Validade, já preenchida com o lote que vence primeiro;
+- o ERP devolve um recibo e o servidor consulta `GET /v1.0/pendest/recibo/{recibo}` até receber o número da transação;
+- situação no RP Info: **Enviado** (com a transação), **Processando** ou **Não entrou** (com a mensagem do ERP). O painel "Rebaixes no RP Info", na tela Movimento, lista os que não entraram, com o botão **Reenviar**. O reenvio consulta o recibo anterior antes de incluir de novo, para não duplicar a pendência;
+- os códigos podem ser trocados em `config.json`: `"prazoCerto": { "rebaixe": { "documento": "8420", "codigoPendencia": "400", "tipoPendencia": "OU", "versao": "v1.4" } }`.
 
 ## Val: assistente de IA
 
@@ -97,7 +106,7 @@ Botão "Pergunte pra Val" no canto da versão web e balão "A Val te avisa" ao e
 - A conversa fica no navegador. O servidor (`lib/val.ps1`) guarda a chave, monta a requisição (instruções da Val, ferramentas, pesquisa na internet com a cidade/UF da loja) e chama a API em segundo plano (`POST /api/pc/val` devolve um id; `GET /api/pc/val/{id}` traz a resposta), para o sistema não travar.
 - Ferramentas executadas no navegador com os dados carregados: buscar produtos, detalhe do produto, resumo de validades, listar auditorias, motivos de rebaixe, criar rebaixe, criar auditoria, sincronizar e abrir telas. Criar rebaixe, criar auditoria e sincronizar mostram um cartão na conversa e só acontecem no clique em **Confirmar**. As permissões do perfil e a contagem às cegas valem também para a Val.
 - Preço da concorrência: a Val confirma o produto no cadastro, pede a confirmação do usuário e pesquisa sites e encartes de supermercados e atacados da cidade da loja e vizinhas dentro do raio, mostrando tabela com preço, condição e fonte. O raio é uma orientação para a pesquisa (localização aproximada da loja), não um filtro geográfico exato.
-- Custo: cobrado pela Anthropic por volume de texto; conversas com pesquisa na internet custam mais. A Val não grava nada no ERP.
+- Custo: cobrado pela Anthropic por volume de texto; conversas com pesquisa na internet custam mais. A Val só grava no ERP os rebaixes que o usuário confirmar (ver "Rebaixe → pendência de estoque no RP Info").
 
 ## Estrutura
 

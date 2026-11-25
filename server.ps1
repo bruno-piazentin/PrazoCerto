@@ -17,6 +17,7 @@
 #   GET  /api/pc/sincronizar/status    andamento da sincronizacao
 #   GET  /api/pc/dados/{nome}          tabela importada (unidades, fornecedores, produtos_{CNPJ}, ...)
 #   /api/pc/val...                     assistente Val (IA), ver lib/val.ps1
+#   /api/pc/rebaixes...                rebaixes e envio ao ERP como pendencia de estoque, ver lib/rebaixe.ps1
 param([switch]$NaoAbrirNavegador, [string]$Abrir = '')
 
 $ErrorActionPreference = 'Stop'
@@ -41,6 +42,7 @@ $TiposPc = @('unidades', 'marcas', 'fornecedores', 'produtos', 'validades', 'gru
 $Utf8SemBom = New-Object System.Text.UTF8Encoding $false
 . (Join-Path $Raiz 'lib\mobile.ps1')
 . (Join-Path $Raiz 'lib\val.ps1')
+. (Join-Path $Raiz 'lib\rebaixe.ps1')
 
 $TiposConteudo = @{
     '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'
@@ -141,6 +143,7 @@ function Invoke-RotaPc($Ctx, [string]$Caminho, [string]$Metodo) {
     if ($Caminho.StartsWith('/api/pc/m/')) { return Invoke-RotaMobile $Ctx $Caminho $Metodo }
     if ($RotasCompartilhadas -contains $Caminho) { return Invoke-RotaCompartilhada $Ctx $Caminho $Metodo }
     if ($Caminho.StartsWith('/api/pc/val')) { return Invoke-RotaVal $Ctx $Caminho $Metodo }
+    if ($Caminho.StartsWith('/api/pc/rebaixes')) { return Invoke-RotaRebaixe $Ctx $Caminho $Metodo }
 
     if ($Caminho -eq '/api/pc/config' -and $Metodo -eq 'GET') {
         $pref = $null

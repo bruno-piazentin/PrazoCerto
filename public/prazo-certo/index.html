@@ -224,6 +224,10 @@ h1,h2,h3,p{margin:0}
 .head-actions .btn{min-width:168px;justify-content:center}
 .rb-tbl .input{height:38px;width:110px;text-align:right}
 .rb-tbl .below{color:var(--red);font-size:12px}
+.rb-tbl .input[type=date]{width:150px;text-align:left}
+.rb-erp{margin-bottom:16px}
+.rb-erp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px}
+.rb-erp .err-txt{color:var(--red);font-size:12px;max-width:420px}
 .scope-sel{display:flex;align-items:center;gap:8px}
 .scope-sel label{font-size:13px;font-weight:600;color:var(--muted)}
 .scope-sel .input{min-width:230px}
@@ -918,6 +922,13 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
 .val-fab[aria-expanded="true"]{opacity:0;pointer-events:none}
 .app[data-compact="1"] .val-fab{bottom:74px;right:14px;padding:0;width:56px;justify-content:center}
 .app[data-compact="1"] .val-fab-t{display:none}
+/* Posição ajustável: o usuário arrasta o botão; lado (e/d) e altura (--val-b) ficam salvos no navegador */
+.val-fab{bottom:var(--val-b,22px);touch-action:none;cursor:grab}
+.app[data-compact="1"] .val-fab{bottom:var(--val-b,74px)}
+.app[data-val-lado="e"] .val-fab{right:auto;left:22px}
+.app[data-compact="1"][data-val-lado="e"] .val-fab{left:14px}
+.val-fab.arrastando{cursor:grabbing;transition:none;transform:scale(1.04);box-shadow:0 22px 40px -10px rgba(15,42,85,.75),0 0 0 5px rgba(255,203,46,.6)}
+.val-fab.arrastando .val-av{animation:none}
 @media (prefers-reduced-motion:no-preference){ .val-fab .val-av{animation:valPulse 3.2s ease-in-out infinite} }
 @keyframes valPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 .val-teaser{position:absolute;right:22px;bottom:90px;z-index:35;width:min(330px,calc(100% - 44px));background:var(--surface);border:1px solid color-mix(in srgb,var(--tag) 60%,var(--line));border-radius:16px;box-shadow:var(--shadow-lg)}
@@ -928,12 +939,22 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
 .val-teaser-x{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;z-index:1}
 .val-teaser-x:hover{background:var(--surface-2)}
 .app[data-compact="1"] .val-teaser{bottom:140px;right:14px}
+.val-teaser{bottom:calc(var(--val-b,22px) + 68px)}
+.app[data-compact="1"] .val-teaser{bottom:calc(var(--val-b,74px) + 66px)}
+.app[data-val-lado="e"] .val-teaser{right:auto;left:22px}
+.app[data-compact="1"][data-val-lado="e"] .val-teaser{left:14px}
+.app[data-val-lado="e"] .val-teaser::after{right:auto;left:34px}
+/* Botão na metade de cima: o aviso aparece embaixo dele */
+.app[data-val-alto="1"] .val-teaser{bottom:auto;top:calc(100% - var(--val-b,22px) + 12px)}
+.app[data-val-alto="1"] .val-teaser::after{bottom:auto;top:-8px;transform:rotate(225deg)}
 @media (prefers-reduced-motion:no-preference){ .val-teaser:not([hidden]){animation:pcPop .35s var(--ease) both} }
 
 .val-panel{position:absolute;right:22px;bottom:22px;z-index:36;width:min(420px,calc(100% - 44px));height:min(680px,calc(100% - 44px));display:flex;flex-direction:column;
   background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:0 30px 60px -20px rgba(8,13,26,.45),0 0 0 1px rgba(255,203,46,.25);overflow:hidden}
+.app[data-val-lado="e"]:not([data-compact="1"]) .val-panel{right:auto;left:22px}
 .app[data-compact="1"] .val-panel{inset:0;width:auto;height:auto;border-radius:0;border:0}
-@media (prefers-reduced-motion:no-preference){ .val-panel:not([hidden]){animation:pcPop .3s var(--ease) both;transform-origin:bottom right} }
+@media (prefers-reduced-motion:no-preference){ .val-panel:not([hidden]){animation:pcPop .3s var(--ease) both;transform-origin:bottom right}
+  .app[data-val-lado="e"] .val-panel:not([hidden]){transform-origin:bottom left} }
 .val-h{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 16px;color:#fff;
   background:radial-gradient(300px 140px at 100% 0%,rgba(255,203,46,.28),transparent 60%),linear-gradient(160deg,#173F80 0%,var(--navy) 100%)}
 .val-h .val-av{width:42px;height:42px;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
@@ -1203,6 +1224,7 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                     <label class="movdate">Até <input class="input" id="movAte" type="date" aria-label="Data final"></label>
                     <button class="btn btn-ghost" id="movLimpar" type="button">Limpar</button>
                   </div>
+                  <div class="panel rb-erp" id="rbErpBox" hidden></div>
                   <div class="panel" id="movBox"></div>
                 </div>
               </div>
@@ -1741,7 +1763,20 @@ const API = {
   async historicoMensal(){ return db.historico; },
   async listarMotivos(){ return db.motivos; },
   async salvarMotivo(m,isEdit){ await wait(200); if(isEdit){ Object.assign(db.motivos.find(x=>x.id===m.id), m); } else { db.motivos.push(m); } return m; },
-  async rebaixarProdutos(itens){ await wait(200); return itens; },
+  /* Grava o rebaixe no servidor, que envia ao RP Info como pendência de estoque (POST /v1.4/pendest/incluir,
+     documento PES 8420, pendência 400). Erro de validação (400) não grava nada; falha no RP Info grava o rebaixe
+     com status "erro" para reenviar depois. */
+  async rebaixarProdutos(itens, mot){
+    const {dados} = await ERP.post('/api/pc/rebaixes', {unidade:state.filial, motivo:mot.nome, usuario:state.user?state.user.usuario:'',
+      itens:itens.map(({p,q,v,val})=>({cod:p.cod, desc:p.desc, un:p.un, q, preco:v, precoAnt:p.preco, validade:val}))});
+    rebaixesUpsert(dados.rebaixe);
+    return dados.rebaixe;
+  },
+  async reenviarRebaixe(id){
+    const {dados} = await ERP.post('/api/pc/rebaixes/reenviar', {id});
+    rebaixesUpsert(dados.rebaixe);
+    return dados.rebaixe;
+  },
   async baixarProdutos(itens){ await wait(200); return itens; },
   async listarFornecedores(){ return db.fornecedores; },
   async salvarFornecedor(f,isEdit){ await wait(200); if(isEdit){ Object.assign(db.fornecedores.find(x=>x.cod===f.cod), f); } else { db.fornecedores.unshift(f); } return f; },
@@ -1845,7 +1880,7 @@ const state = {
     syncTipos:['unidades','marcas','fornecedores','produtos','validades','grupos','departamentos','cidades'], envioTipos:['marcacoes','auditorias'],
     api:{url:'', user:'', pass:'', temSenha:false} },
   produtos:[], porUn:{}, usuarios:[], unidades:[], fornecedores:[], ceps:[], cepsImportedAt:null,
-  movimentos:[], motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'',
+  movimentos:[], rebaixes:[], rbTodos:false, motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'',
   tarefas:[], audSel:null, audQ:'', audAguard:true, audCont:true, audInativas:true, audProc:true, pvOpen:null,
   syncLog:[], syncLast:null, syncing:false
 };
@@ -2823,8 +2858,100 @@ function fillMovMotivo(){
   const sel=$('#movMotivo'), cur=state.movMotivo;
   sel.innerHTML = '<option value="">Todos os motivos</option>' + state.motivos.map(m=>`<option${m.nome===cur?' selected':''}>${esc(m.nome)}</option>`).join('');
 }
+/* ===== Rebaixes no RP Info: o que não entrou fica listado com o botão Reenviar ===== */
+const RB_STATUS = { enviado:['st-ok','Enviado'], processando:['st-warn','Processando no RP Info'], erro:['st-expired','Não entrou'] };
+/* Validade sugerida no rebaixe: a do lote que vence primeiro (vazia se o produto não tem validade). */
+const validadeRebaixe = p => { const d=nearestDate(p); return d && d!=='9999-12-31' ? d : ''; };
+function rebaixesUpsert(r){
+  const i=state.rebaixes.findIndex(x=>x.id===r.id);
+  if(i>=0) state.rebaixes[i]=r; else state.rebaixes.unshift(r);
+  renderRebaixesErp();
+}
+async function carregarRebaixes(){
+  const d = await ERP.get('/api/pc/rebaixes');
+  state.rebaixes = (d && d.rebaixes) || [];
+  renderRebaixesErp();
+  const n = state.rebaixes.filter(r=>r.unidade===state.filial && r.status!=='enviado').length;
+  if(n) toast(`${n} ${n===1?'rebaixe não entrou':'rebaixes não entraram'} no RP Info. Veja em Movimento e clique em Reenviar.`);
+}
+function toastRebaixe(r, prefixo){
+  if(r.status==='enviado') toast(`${prefixo} Enviado ao RP Info (transação ${r.transacao}).`);
+  else if(r.status==='processando') toast(`${prefixo} O RP Info ainda está processando; confira em Movimento.`);
+  else toast(`${prefixo} Não entrou no RP Info: ${r.erro} Use Reenviar em Movimento.`);
+}
+const dtHora = s => s ? `${fmtDate(s.slice(0,10))} ${s.slice(11,16)}` : '';
+function renderRebaixesErp(){
+  const box=$('#rbErpBox'); if(!box) return;
+  const daLoja = state.rebaixes.filter(r=>r.unidade===state.filial);
+  if(!daLoja.length){ box.hidden=true; box.innerHTML=''; return; }
+  const pend = daLoja.filter(r=>r.status!=='enviado');
+  const lista = state.rbTodos ? daLoja.slice(0,30) : pend;
+  box.hidden = false;
+  const resumo = pend.length ? `<b class="below">${pend.length} ${pend.length===1?'rebaixe não entrou':'rebaixes não entraram'} no RP Info</b>` : 'Todos os rebaixes desta loja entraram no RP Info.';
+  const linhas = lista.map(r=>{
+    const [cls,txt] = RB_STATUS[r.status] || RB_STATUS.erro, its = r.itens||[];
+    const prods = its.length===1 ? esc(its[0].desc||('Cód. '+its[0].cod)) : `${its.length} produtos<div class="sub">${its.slice(0,3).map(i=>esc(i.desc||i.cod)).join(', ')}${its.length>3?'…':''}</div>`;
+    const det = r.status==='enviado' ? `<div class="sub">Transação ${esc(r.transacao)}</div>` : (r.erro?`<div class="err-txt">${esc(r.erro)}</div>`:'');
+    return `<tr style="cursor:default"><td>${r.id}</td><td>${dtHora(r.criadoEm)}</td><td>${prods}</td><td>${esc(r.motivo)}</td><td>${esc(usuarioNome(r.usuario))}</td>
+      <td><span class="st ${cls}">${txt}</span>${det}${r.tentativas>1?`<div class="sub">${r.tentativas} tentativas · última ${dtHora(r.ultimaTentativa)}</div>`:''}</td>
+      <td><div class="inline"><button class="btn btn-ghost" type="button" data-rb-det="${r.id}">Detalhes</button>${r.status!=='enviado'?`<button class="btn btn-ghost" type="button" data-rb-reenviar="${r.id}">Reenviar</button>`:''}</div></td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="rb-erp-head"><div><b>Rebaixes no RP Info</b> · ${resumo}</div>
+    <button class="btn btn-ghost" type="button" data-rb-todos>${state.rbTodos?'Mostrar só os que não entraram':'Ver os últimos 30'}</button></div>` +
+    (lista.length ? `<div class="tbl-scroll"><table class="tbl"><thead><tr><th>Nº</th><th>Data/Hora</th><th>Produtos</th><th>Motivo</th><th>Usuário</th><th>Situação no RP Info</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>` : '');
+}
+$('#rbErpBox').addEventListener('click', async e=>{
+  if(e.target.closest('[data-rb-todos]')){ state.rbTodos=!state.rbTodos; renderRebaixesErp(); return; }
+  const d=e.target.closest('[data-rb-det]'); if(d){ abrirDetalheRebaixe(Number(d.dataset.rbDet)); return; }
+  const b=e.target.closest('[data-rb-reenviar]'); if(!b) return;
+  b.disabled=true; b.textContent='Enviando…';
+  try{ toastRebaixe(await API.reenviarRebaixe(Number(b.dataset.rbReenviar)), `Rebaixe nº ${b.dataset.rbReenviar}:`); }
+  catch(err){ toast('Não foi possível reenviar: '+err.message); renderRebaixesErp(); }
+});
+
+/* Histórico de um rebaixe: o que foi lançado no Prazo Certo e o que o RP Info gravou (consultado ao vivo pela transação). */
+function abrirDetalheRebaixe(id){
+  const r=state.rebaixes.find(x=>x.id===id); if(!r) return;
+  const [cls,txt]=RB_STATUS[r.status]||RB_STATUS.erro, its=r.itens||[];
+  const tot=its.reduce((s,i)=>({ant:s.ant+i.q*i.precoAnt, novo:s.novo+i.q*i.preco}),{ant:0,novo:0});
+  const campo=(k,v)=>`<div><div class="sub">${k}</div><div>${v}</div></div>`;
+  const linhas=its.map(i=>`<tr style="cursor:default"><td><div class="pname">${esc(i.desc||'')}</div><div class="sub">Cód. ${esc(i.cod)}</div></td>
+    <td class="num">${nf.format(i.q)} ${esc(i.un||'')}</td><td>${i.validade?fmtDate(i.validade):'—'}</td>
+    <td class="num">${brl.format(i.precoAnt)}</td><td class="num"><b>${brl.format(i.preco)}</b></td>
+    <td class="num">${i.precoAnt>0?(Math.round((1-i.preco/i.precoAnt)*1000)/10).toLocaleString('pt-BR')+'%':'—'}</td>
+    <td class="num">${brl.format(i.q*i.precoAnt)}</td><td class="num">${brl.format(i.q*i.preco)}</td><td class="num below">${brl.format(i.q*(i.preco-i.precoAnt))}</td></tr>`).join('');
+  const body=`<div class="fgrid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px;margin-bottom:16px">
+      ${campo('Data/Hora',dtHora(r.criadoEm))}${campo('Loja',esc(unidadeNome(r.unidade)))}${campo('Motivo',esc(r.motivo))}${campo('Usuário',esc(usuarioNome(r.usuario)))}
+      ${campo('Situação no RP Info',`<span class="st ${cls}">${txt}</span>`)}${campo('Transação',esc(r.transacao)||'—')}${campo('Recibo',esc(r.recibo)||'—')}${campo('Tentativas de envio',`${r.tentativas||0}${r.ultimaTentativa?` · última ${dtHora(r.ultimaTentativa)}`:''}`)}
+    </div>
+    ${r.erro?`<p class="err-txt below" style="margin-bottom:12px">${esc(r.erro)}</p>`:''}
+    <h3 style="margin:0 0 8px">Lançado no Prazo Certo</h3>
+    <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Produto</th><th class="num">Qtde</th><th>Validade</th><th class="num">Preço anterior</th><th class="num">Novo preço</th><th class="num">Desconto</th><th class="num">Total anterior</th><th class="num">Total rebaixado</th><th class="num">Diferença</th></tr></thead>
+      <tbody>${linhas}</tbody>
+      <tfoot><tr><td colspan="6"><b>Total</b></td><td class="num"><b>${brl.format(tot.ant)}</b></td><td class="num"><b>${brl.format(tot.novo)}</b></td><td class="num below"><b>${brl.format(tot.novo-tot.ant)}</b></td></tr></tfoot></table></div>
+    <h3 style="margin:20px 0 8px">Gravado no RP Info</h3>
+    <div id="rbDetErp"><p class="muted">${r.transacao?'Consultando o RP Info…':'Este rebaixe ainda não tem transação no RP Info.'}</p></div>`;
+  openPanel(`Rebaixe nº ${r.id}`, body, {xl:true});
+  if(!r.transacao) return;
+  ERP.get(`/api/pc/rebaixes/${r.id}/erp`).then(d=>{
+    const box=$('#rbDetErp'); if(!box) return;
+    const ps=(d&&d.pendencias)||[];
+    if(!ps.length){ box.innerHTML=`<p class="muted">O RP Info não devolveu pendências para a transação ${esc(r.transacao)}.</p>`; return; }
+    const porCod=Object.fromEntries(its.map(i=>[String(i.cod),i]));
+    const difs=ps.filter(p=>{ const i=porCod[p.codigoProduto]; return i && Math.abs(p.valor-i.preco)>=0.005; });
+    box.innerHTML = (difs.length?`<p class="below" style="margin:0 0 8px">O valor gravado no RP Info é diferente do novo preço em ${difs.length===1?'1 produto':difs.length+' produtos'}. O documento 8420 grava o custo e não deixa editar o valor.</p>`:'') +
+      `<div class="tbl-scroll"><table class="tbl"><thead><tr><th>Produto</th><th>Operação</th><th class="num">Qtde</th><th class="num">Valor gravado</th><th class="num">Custo médio</th><th>Validade</th><th>Status</th><th>Baixa</th></tr></thead><tbody>` +
+      ps.map(p=>{ const i=porCod[p.codigoProduto], dif=i && Math.abs(p.valor-i.preco)>=0.005;
+        return `<tr style="cursor:default"><td><div class="pname">${esc(i?i.desc:'')}</div><div class="sub">Cód. ${esc(p.codigoProduto)}</div></td><td>${esc(p.operacao)}</td>
+          <td class="num">${nf.format(p.qtde)}</td><td class="num${dif?' below':''}">${brl.format(p.valor)}${dif?`<div class="sub">novo preço ${brl.format(i.preco)}</div>`:''}</td><td class="num">${brl.format(p.ctMedio)}</td>
+          <td>${esc(p.dataValidade)||'—'}</td><td><span class="st ${p.status==='BAIXADA'?'st-off':'st-warn'}">${esc(p.status)}</span></td>
+          <td>${p.qtdeBaixada?`${nf.format(p.qtdeBaixada)} em ${esc(p.dataBaixa)}<div class="sub">Transação ${esc(p.transacaoBaixa)}</div>`:'—'}</td></tr>`; }).join('') + `</tbody></table></div>`;
+  }).catch(e=>{ const box=$('#rbDetErp'); if(box) box.innerHTML=`<p class="below">Não foi possível consultar o RP Info: ${esc(e.message)}</p>`; });
+}
+
 /* A tela começa em branco: só lista depois que algum filtro é informado */
 function renderMovimento(){
+  renderRebaixesErp();
   const box=$('#movBox'), q=norm(state.movQ.trim());
   { const mes=plus(0).slice(0,7), r={};
     state.movimentos.filter(m=>m.data.startsWith(mes)).forEach(m=>{ const p=byCod(m.prodCod), t=r[m.tipo]||(r[m.tipo]={n:0,v:0}); t.n++; t.v+=Math.abs(m.qtd)*(p?p.preco:0); });
@@ -2953,6 +3080,7 @@ async function enterApp(){
   updateMobileGate();
   Promise.resolve(loadProducts()).then(async ()=>{ if(await carregarMarcacoes()){ renderList(); renderChips(); renderDashboard(); } });
   loadUsers(); loadUnidadesView(); loadFornecedores(); loadMotivos(); loadCeps(); renderTasks(); renderMovimento();
+  carregarRebaixes().catch(e=>toast('Não foi possível carregar os rebaixes do servidor: '+e.message));
   valCarregarCfg();
 }
 function doLogout(){
@@ -3812,6 +3940,7 @@ function openRebaixaForm(lista){
     return `<tr style="cursor:default">
     <td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod} · ${cego?OCULTO:`Estoque ${nf.format(p.est)} ${esc(p.un)}${semEst?' <b class="below">sem estoque</b>':''}`}${sem?'':` · Vence ${fmtDate(nearestDate(p))}`} · Custo ${brl.format(p.custoCompra)}</div></td>
     <td class="num"><input class="input" inputmode="decimal" data-rq="${p.cod}" value="${cego?'':numBr(qtdProxVencimento(p))}" aria-label="Quantidade a rebaixar de ${esc(p.desc)}"${dis}><div class="below" data-rqe="${p.cod}"></div></td>
+    <td><input class="input" type="date" data-rv="${p.cod}" value="${validadeRebaixe(p)}" min="${plus(0)}" aria-label="Validade de ${esc(p.desc)}"${dis}><div class="below" data-rve="${p.cod}"></div></td>
     <td class="num">${brl.format(p.preco)}</td>
     <td class="num"><input class="input" inputmode="decimal" data-rp="${p.cod}" placeholder="${numBr(p.preco.toFixed(2))}" aria-label="Novo preço de ${esc(p.desc)}"${dis}></td>
     <td class="num" data-rpct="${p.cod}"><span class="muted">—</span></td></tr>`;
@@ -3819,8 +3948,8 @@ function openRebaixaForm(lista){
   const body = `<div class="fgrid">
     <div class="field span2"><label for="rb-motivo">Motivo da rebaixa</label><select class="input" id="rb-motivo"><option value="">Selecione o motivo</option>${motivos.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select><div class="err" id="e-rb-motivo"></div></div>
     <div class="field"><label for="rb-pct">Desconto para todos (%)</label><div class="inline"><input class="input" id="rb-pct" inputmode="decimal" placeholder="Ex.: 30"><button type="button" class="btn btn-ghost" id="rb-apply">Aplicar</button></div></div>
-    <div class="span2"><p class="msg">${lista.length} ${lista.length===1?'produto carregado':'produtos carregados'}. A quantidade vem preenchida com o que deve restar do lote que vence primeiro; ajuste se for diferente. O preço de venda do produto não muda: a rebaixa vale só para a quantidade informada. Linhas sem novo preço não são alteradas.</p><div class="err" id="e-rb-preco"></div></div>
-    <div class="span2"><div class="tbl-scroll" style="max-height:340px"><table class="tbl rb-tbl"><thead><tr><th>Produto</th><th class="num" style="width:130px">Qtde a rebaixar</th><th class="num">Preço atual</th><th class="num" style="width:130px">Novo preço</th><th class="num">Desconto</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="span2"><p class="msg">${lista.length} ${lista.length===1?'produto carregado':'produtos carregados'}. A quantidade vem preenchida com o que deve restar do lote que vence primeiro; ajuste se for diferente. O preço de venda do produto não muda: a rebaixa vale só para a quantidade informada. Linhas sem novo preço não são alteradas. A rebaixa é enviada ao RP Info como pendência de estoque, e o RP Info exige uma validade de hoje em diante.</p><div class="err" id="e-rb-preco"></div></div>
+    <div class="span2"><div class="tbl-scroll" style="max-height:340px"><table class="tbl rb-tbl"><thead><tr><th>Produto</th><th class="num" style="width:130px">Qtde a rebaixar</th><th style="width:160px">Validade</th><th class="num">Preço atual</th><th class="num" style="width:130px">Novo preço</th><th class="num">Desconto</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   </div>`;
   openModal('Rebaixa', body, 'Confirmar rebaixa');
   const upd = cod=>{
@@ -3840,30 +3969,34 @@ function openRebaixaForm(lista){
     e.preventDefault();
     const mot=motivos.find(m=>m.id===$('#rb-motivo').value), err={};
     if(!mot) err['rb-motivo']='Selecione o motivo da rebaixa.';
-    const itens=[]; let bad=null, badQ=null;
+    const itens=[]; let bad=null, badQ=null, badV=null;
     $$('[data-rp]').forEach(i=>{
-      const cod=i.dataset.rp, qi=$(`[data-rq="${cod}"]`), qe=$(`[data-rqe="${cod}"]`);
-      i.classList.remove('invalid'); qi.classList.remove('invalid'); qe.textContent='';
+      const cod=i.dataset.rp, qi=$(`[data-rq="${cod}"]`), qe=$(`[data-rqe="${cod}"]`), vi=$(`[data-rv="${cod}"]`), ve=$(`[data-rve="${cod}"]`);
+      i.classList.remove('invalid'); qi.classList.remove('invalid'); qe.textContent=''; vi.classList.remove('invalid'); ve.textContent='';
       if(i.disabled || i.value.trim()==='') return;
-      const pr=byCod(cod), v=Math.round(parseNum(i.value)*100)/100, q=Math.round(parseNum(qi.value)*1000)/1000;
+      const pr=byCod(cod), v=Math.round(parseNum(i.value)*100)/100, q=Math.round(parseNum(qi.value)*1000)/1000, val=vi.value;
       if(isNaN(v)||v<=0||v>=pr.preco){ i.classList.add('invalid'); bad=bad||pr; return; }
       if(isNaN(q)||q<=0||q>pr.est){ qi.classList.add('invalid'); qe.textContent=estOculto(pr)?'acima do estoque':`de 0 a ${nf.format(pr.est)}`; badQ=badQ||pr; return; }
-      itens.push({p:pr,v,q});
+      if(!val || val<plus(0)){ vi.classList.add('invalid'); ve.textContent=val?'vencida':'informe'; badV=badV||pr; return; }
+      itens.push({p:pr,v,q,val});
     });
     if(bad) err['rb-preco']=`Preço inválido em "${bad.desc}": o novo preço deve ser maior que zero e menor que o atual (${brl.format(bad.preco)}).`;
     else if(badQ) err['rb-preco']=`Quantidade inválida em "${badQ.desc}": informe um valor maior que zero e até o estoque${estOculto(badQ)?'':` (${nf.format(badQ.est)} ${badQ.un})`}.`;
+    else if(badV) err['rb-preco']=`Validade inválida em "${badV.desc}": o RP Info só aceita validade de hoje em diante.`;
     else if(!itens.length) err['rb-preco']='Informe o novo preço de ao menos um produto.';
     if(Object.keys(err).length){ showErrors(err); return; }
-    const b=$('#mSave'); b.disabled=true; b.textContent='Aplicando…';
-    await API.rebaixarProdutos(itens);
+    const b=$('#mSave'); b.disabled=true; b.textContent='Enviando ao RP Info…';
+    let r;
+    try{ r = await API.rebaixarProdutos(itens, mot); }
+    catch(ex){ showErrors({'rb-preco':'Rebaixa não registrada: '+ex.message}); b.disabled=false; b.textContent='Confirmar rebaixa'; return; }
     itens.forEach(({p,v,q})=>{
       p.rebaixa = {q, preco:v, motivo:mot.nome, data:plus(0)};
-      addMov(p.cod,'Rebaixa',q,p.est,`Rebaixa — ${mot.nome}: ${nf.format(q)} ${p.un} de ${brl.format(p.preco)} por ${brl.format(v)}`,mot.nome);
+      addMov(p.cod,'Rebaixa',q,p.est,`Rebaixa nº ${r.id} — ${mot.nome}: ${nf.format(q)} ${p.un} de ${brl.format(p.preco)} por ${brl.format(v)}`,mot.nome);
     });
     closeModal(); afterTaskChange();
     state.movQ=''; state.movTipo='Rebaixa'; state.movMotivo=mot.nome; state.movDe=plus(0); state.movAte='';
     $('#movQ').value=''; $('#movTipo').value='Rebaixa'; $('#movDe').value=state.movDe; $('#movAte').value=''; fillMovMotivo(); renderMovimento();
-    toast(`Rebaixa registrada: ${itens.length} ${itens.length===1?'produto':'produtos'} (${mot.nome}).`);
+    toastRebaixe(r, `Rebaixa nº ${r.id} registrada: ${itens.length} ${itens.length===1?'produto':'produtos'} (${mot.nome}).`);
   });
 }
 
@@ -4364,7 +4497,72 @@ function valAbrir(texto){
   if(texto) valEnviar(texto); else $('#valIn').focus();
 }
 function valFechar(){ $('#valPanel').hidden=true; $('#valFab').setAttribute('aria-expanded','false'); $('#valFab').focus(); }
-$('#valFab').addEventListener('click', ()=> $('#valPanel').hidden ? valAbrir() : valFechar());
+$('#valFab').addEventListener('click', e=>{
+  if(VAL_POS.arrastou){ VAL_POS.arrastou=false; e.preventDefault(); return; }
+  $('#valPanel').hidden ? valAbrir() : valFechar();
+});
+
+/* ----- Posição do botão: arrastar para qualquer lado; fica salva neste navegador ----- */
+const VAL_POS = { lado:'d', b:null, arrastou:false, chave:'pc.valPos' };
+try{ const p=JSON.parse(localStorage.getItem(VAL_POS.chave)||'null'); if(p){ VAL_POS.lado=p.lado==='e'?'e':'d'; VAL_POS.b=Number.isFinite(p.b)?p.b:null; } }catch(e){}
+function valPosLimites(){ const min=state.compact?74:22, max=Math.max(min, app.clientHeight-56-(state.compact?14:22)); return {min,max}; }
+function valPosAplicar(){
+  app.dataset.valLado = VAL_POS.lado;
+  if(VAL_POS.b==null){ app.style.removeProperty('--val-b'); app.dataset.valAlto='0'; return; }
+  const {min,max}=valPosLimites(), b=Math.min(max,Math.max(min,VAL_POS.b));
+  app.style.setProperty('--val-b', b+'px');
+  app.dataset.valAlto = b > app.clientHeight/2 ? '1' : '0';
+}
+function valPosSalvar(){ try{ localStorage.setItem(VAL_POS.chave, JSON.stringify({lado:VAL_POS.lado, b:VAL_POS.b})); }catch(e){} }
+(()=>{
+  const fab=$('#valFab'); let ini=null;
+  fab.title='Clique para abrir. Arraste para mudar de lugar.';
+  fab.addEventListener('pointerdown', e=>{
+    if(e.button!==0) return;
+    const r=fab.getBoundingClientRect();
+    ini={x:e.clientX, y:e.clientY, dx:e.clientX-r.left, dy:e.clientY-r.top, mov:false};
+    VAL_POS.arrastou=false;
+  });
+  fab.addEventListener('pointermove', e=>{
+    if(!ini) return;
+    if(!ini.mov){
+      if(Math.hypot(e.clientX-ini.x, e.clientY-ini.y) < 6) return;
+      ini.mov=true; fab.setPointerCapture(e.pointerId); fab.classList.add('arrastando'); $('#valTeaser').hidden=true;
+    }
+    const a=app.getBoundingClientRect();
+    const x=Math.min(a.width-fab.offsetWidth, Math.max(0, e.clientX-a.left-ini.dx));
+    const y=Math.min(a.height-fab.offsetHeight, Math.max(0, e.clientY-a.top-ini.dy));
+    fab.style.left=x+'px'; fab.style.top=y+'px'; fab.style.right='auto'; fab.style.bottom='auto';
+  });
+  const soltar=e=>{
+    if(!ini) return;
+    const mov=ini.mov; ini=null;
+    if(!mov) return;
+    const a=app.getBoundingClientRect(), r=fab.getBoundingClientRect();
+    VAL_POS.lado = (r.left + r.width/2 - a.left) < a.width/2 ? 'e' : 'd';
+    VAL_POS.b = Math.round(a.bottom - r.bottom);
+    fab.classList.remove('arrastando'); fab.style.left=fab.style.top=fab.style.right=fab.style.bottom='';
+    valPosAplicar(); valPosSalvar();
+    VAL_POS.arrastou=true; setTimeout(()=>{ VAL_POS.arrastou=false; }, 0);
+  };
+  fab.addEventListener('pointerup', soltar);
+  fab.addEventListener('pointercancel', soltar);
+  // Teclado: Alt + setas move o botão; Alt + Home volta ao lugar padrão
+  fab.addEventListener('keydown', e=>{
+    if(!e.altKey) return;
+    const {min}=valPosLimites(), atual=VAL_POS.b==null?min:VAL_POS.b;
+    if(e.key==='ArrowLeft') VAL_POS.lado='e';
+    else if(e.key==='ArrowRight') VAL_POS.lado='d';
+    else if(e.key==='ArrowUp') VAL_POS.b=atual+40;
+    else if(e.key==='ArrowDown') VAL_POS.b=atual-40;
+    else if(e.key==='Home'){ VAL_POS.lado='d'; VAL_POS.b=null; }
+    else return;
+    if(VAL_POS.b!=null){ const l=valPosLimites(); VAL_POS.b=Math.min(l.max, Math.max(l.min, VAL_POS.b)); }
+    e.preventDefault(); valPosAplicar(); valPosSalvar();
+  });
+  valPosAplicar();
+  new ResizeObserver(()=>valPosAplicar()).observe(app);
+})();
 $('#valFechar').addEventListener('click', valFechar);
 $('#valPanel').addEventListener('keydown', e=>{ if(e.key==='Escape'){ e.stopPropagation(); valFechar(); } });
 $('#valNova').addEventListener('click', ()=>{ if(VAL.busy) return; VAL.msgs=[]; $('#valMsgs').innerHTML=''; valBoasVindas(); $('#valIn').focus(); });
@@ -4619,18 +4817,25 @@ const VAL_TOOLS = {
       if(!(p.est>0)) return {erro:`${p.desc} está sem estoque.`};
       if(!(q>0) || q>p.est) return {erro:`Quantidade inválida para ${p.desc}: informe um valor maior que zero e até o estoque${estOculto(p)?'':` (${nf.format(p.est)} ${p.un})`}.`};
       if(!(v>0) || v>=p.preco) return {erro:`Novo preço inválido para ${p.desc}: precisa ser maior que zero e menor que o preço atual (${brl.format(p.preco)}).`};
-      lista.push({p,q,v});
+      const val=validadeRebaixe(p);
+      if(!val || val<plus(0)) return {erro:`${p.desc} não tem validade de hoje em diante (${val?'a do lote mais próximo, '+fmtDate(val)+', já passou':'sem validade conhecida'}). O RP Info exige essa data: faça este rebaixe pela tela Movimento > Rebaixe e informe a validade.`};
+      lista.push({p,q,v,val});
     }
     const linhas=lista.map(({p,q,v})=>`<tr><td>${esc(p.desc)}<div class="sub">Cód. ${p.cod}</div></td><td class="num">${nf.format(q)} ${esc(p.un)}</td><td class="num"><s>${brl.format(p.preco)}</s><br><b>${brl.format(v)}</b></td><td class="num">${Math.round((1-v/p.preco)*100)}%${v<p.custoCompra?'<div class="below">abaixo do custo</div>':''}</td></tr>`).join('');
     const ok=await valConfirmar('Confirmar rebaixe', `<p class="sub">Motivo: <b>${esc(mot.nome)}</b> · Loja ${esc(unidadeNome(state.filial))}</p><div class="val-tbl"><table><thead><tr><th>Produto</th><th class="num">Qtde</th><th class="num">Preço</th><th class="num">Desc.</th></tr></thead><tbody>${linhas}</tbody></table></div>`, 'Confirmar rebaixe');
     if(!ok) return {cancelado:true, mensagem:'O usuário cancelou o rebaixe.'};
-    await API.rebaixarProdutos(lista);
+    let r;
+    try{ r = await API.rebaixarProdutos(lista, mot); }
+    catch(ex){ return {erro:'O rebaixe não foi registrado: '+ex.message}; }
     lista.forEach(({p,q,v})=>{
       p.rebaixa={q, preco:v, motivo:mot.nome, data:plus(0)};
-      addMov(p.cod,'Rebaixa',q,p.est,`Rebaixa — ${mot.nome}: ${nf.format(q)} ${p.un} de ${brl.format(p.preco)} por ${brl.format(v)}`,mot.nome);
+      addMov(p.cod,'Rebaixa',q,p.est,`Rebaixa nº ${r.id} — ${mot.nome}: ${nf.format(q)} ${p.un} de ${brl.format(p.preco)} por ${brl.format(v)}`,mot.nome);
     });
-    afterTaskChange(); toast(`Rebaixe registrado pela Val: ${lista.length} ${lista.length===1?'produto':'produtos'}.`);
-    return {ok:true, mensagem:'Rebaixe registrado no Prazo Certo (aparece na tela Movimento, tipo Rebaixa).', itens:lista.map(({p,q,v})=>({codigo:p.cod, descricao:p.desc, quantidade:q, novo_preco:v}))};
+    afterTaskChange(); toastRebaixe(r, `Rebaixe nº ${r.id} registrado pela Val.`);
+    const erp = r.status==='enviado' ? `Enviado ao RP Info (transação ${r.transacao}).`
+      : r.status==='processando' ? 'O RP Info ainda está processando.'
+      : `Não entrou no RP Info: ${r.erro} Dá para reenviar na tela Movimento.`;
+    return {ok:true, mensagem:`Rebaixe nº ${r.id} registrado no Prazo Certo (tela Movimento, tipo Rebaixa). ${erp}`, situacao_rp_info:r.status, itens:lista.map(({p,q,v,val})=>({codigo:p.cod, descricao:p.desc, quantidade:q, novo_preco:v, validade:fmtDate(val)}))};
   },
   async criar_auditoria({titulo, prazo, hora_corte, loja, responsavel, produtos, pedir_validade, acumular}){
     if(!state.perms.includes('auditoria')) return {erro:'O perfil do usuário não tem acesso à tela Auditorias.'};
