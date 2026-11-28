@@ -18,6 +18,7 @@
 #   GET  /api/pc/dados/{nome}          tabela importada (unidades, fornecedores, produtos_{CNPJ}, ...)
 #   /api/pc/val...                     assistente Val (IA), ver lib/val.ps1
 #   /api/pc/rebaixes...                rebaixes e envio ao ERP como pendencia de estoque, ver lib/rebaixe.ps1
+#   /api/pc/unidades-erp...            RP Services, documento e codigo da pendencia de cada unidade, ver lib/rebaixe.ps1
 param([switch]$NaoAbrirNavegador, [string]$Abrir = '')
 
 $ErrorActionPreference = 'Stop'
@@ -144,6 +145,7 @@ function Invoke-RotaPc($Ctx, [string]$Caminho, [string]$Metodo) {
     if ($RotasCompartilhadas -contains $Caminho) { return Invoke-RotaCompartilhada $Ctx $Caminho $Metodo }
     if ($Caminho.StartsWith('/api/pc/val')) { return Invoke-RotaVal $Ctx $Caminho $Metodo }
     if ($Caminho.StartsWith('/api/pc/rebaixes')) { return Invoke-RotaRebaixe $Ctx $Caminho $Metodo }
+    if ($Caminho.StartsWith('/api/pc/unidades-erp')) { return Invoke-RotaUnidadesErp $Ctx $Caminho $Metodo }
 
     if ($Caminho -eq '/api/pc/config' -and $Metodo -eq 'GET') {
         $pref = $null
@@ -172,6 +174,7 @@ function Invoke-RotaPc($Ctx, [string]$Caminho, [string]$Metodo) {
         # Credenciais podem ter mudado: descarta token e cache das chamadas ao vivo.
         $script:Sessao = New-ErpSessao $Cfg
         $script:CacheUnidades = $null
+        $SessoesUnidade.Clear()
         if ($corpo['preferencias']) {
             $dir = Join-Path $Raiz 'dados'
             if (-not (Test-Path $dir)) { New-Item -ItemType Directory $dir | Out-Null }

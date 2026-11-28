@@ -96,7 +96,8 @@ Cada rebaixe (tela Movimento > Rebaixe, ou pela Val) é gravado em `dados/pc_reb
 - o documento tem os comportamentos SR e SX: a validade é obrigatória e não pode ser anterior a hoje. Se um item tiver data inválida, o ERP recusa o lançamento inteiro. Por isso o formulário tem a coluna Validade, já preenchida com o lote que vence primeiro;
 - o ERP devolve um recibo e o servidor consulta `GET /v1.0/pendest/recibo/{recibo}` até receber o número da transação;
 - situação no RP Info: **Enviado** (com a transação), **Processando** ou **Não entrou** (com a mensagem do ERP). O painel "Rebaixes no RP Info", na tela Movimento, lista os que não entraram, com o botão **Reenviar**. O reenvio consulta o recibo anterior antes de incluir de novo, para não duplicar a pendência;
-- os códigos podem ser trocados em `config.json`: `"prazoCerto": { "rebaixe": { "documento": "8420", "codigoPendencia": "400", "tipoPendencia": "OU", "versao": "v1.4" } }`.
+- **por unidade** (tela Unidades > editar > "RP Info — envio de rebaixes"): endereço do RP Services, documento PES e código da pendência, com botão **Testar conexão**. Fica em `dados/pc_unidades_erp.json`. Campo em branco usa o padrão. O endereço e o documento/pendência usados ficam gravados em cada rebaixe (aparecem em Detalhes). Usuário e senha da API são os de Configurações, iguais para todas as unidades;
+- padrão: endereço de Configurações (`erp.baseUrl`), documento 8420 e pendência 400, trocáveis em `config.json`: `"prazoCerto": { "rebaixe": { "documento": "8420", "codigoPendencia": "400", "tipoPendencia": "OU", "versao": "v1.4" } }`.
 
 ## Val: assistente de IA
 

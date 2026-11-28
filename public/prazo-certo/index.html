@@ -1291,7 +1291,7 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
               <div class="view" id="viewUnidades" hidden>
                 <div class="page">
                   <div class="page-head">
-                    <div><h2>Unidades / Lojas</h2><p class="muted">Lojas cadastradas, endereço e chave de validação do sistema.</p></div>
+                    <div><h2>Unidades / Lojas</h2><p class="muted">Lojas cadastradas, endereço, RP Services e pendência usados nos rebaixes, e chave de validação do sistema.</p></div>
                     <button class="btn btn-primary" id="btnNewUnidade" type="button"><span data-ico="plus"></span><span class="lbl">Nova unidade</span></button>
                   </div>
                   <div class="mini-kpis" id="uniKpis"></div>
@@ -1777,6 +1777,10 @@ const API = {
     rebaixesUpsert(dados.rebaixe);
     return dados.rebaixe;
   },
+  /* RP Services, documento e código da pendência de cada unidade (vazio = padrão do servidor). */
+  async unidadesErp(){ const d = await ERP.get('/api/pc/unidades-erp'); return d || {padrao:{}, unidades:{}}; },
+  async salvarUnidadeErp(cfg){ const {dados} = await ERP.post('/api/pc/unidades-erp', cfg); return dados.unidades || {}; },
+  async testarUnidadeErp(baseUrl){ const {dados} = await ERP.post('/api/pc/unidades-erp/testar', {baseUrl}); return dados; },
   async baixarProdutos(itens){ await wait(200); return itens; },
   async listarFornecedores(){ return db.fornecedores; },
   async salvarFornecedor(f,isEdit){ await wait(200); if(isEdit){ Object.assign(db.fornecedores.find(x=>x.cod===f.cod), f); } else { db.fornecedores.unshift(f); } return f; },
@@ -1880,7 +1884,7 @@ const state = {
     syncTipos:['unidades','marcas','fornecedores','produtos','validades','grupos','departamentos','cidades'], envioTipos:['marcacoes','auditorias'],
     api:{url:'', user:'', pass:'', temSenha:false} },
   produtos:[], porUn:{}, usuarios:[], unidades:[], fornecedores:[], ceps:[], cepsImportedAt:null,
-  movimentos:[], rebaixes:[], rbTodos:false, motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'',
+  movimentos:[], rebaixes:[], rbTodos:false, unidadesErp:{padrao:{}, unidades:{}}, motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'',
   tarefas:[], audSel:null, audQ:'', audAguard:true, audCont:true, audInativas:true, audProc:true, pvOpen:null,
   syncLog:[], syncLast:null, syncing:false
 };
@@ -2923,6 +2927,7 @@ function abrirDetalheRebaixe(id){
   const body=`<div class="fgrid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px;margin-bottom:16px">
       ${campo('Data/Hora',dtHora(r.criadoEm))}${campo('Loja',esc(unidadeNome(r.unidade)))}${campo('Motivo',esc(r.motivo))}${campo('Usuário',esc(usuarioNome(r.usuario)))}
       ${campo('Situação no RP Info',`<span class="st ${cls}">${txt}</span>`)}${campo('Transação',esc(r.transacao)||'—')}${campo('Recibo',esc(r.recibo)||'—')}${campo('Tentativas de envio',`${r.tentativas||0}${r.ultimaTentativa?` · última ${dtHora(r.ultimaTentativa)}`:''}`)}
+      ${r.erpUrl?campo('RP Services',esc(r.erpUrl))+campo('Documento (PES)',esc(r.documento||'—'))+campo('Código da pendência',esc(r.codigoPendencia||'—')):''}
     </div>
     ${r.erro?`<p class="err-txt below" style="margin-bottom:12px">${esc(r.erro)}</p>`:''}
     <h3 style="margin:0 0 8px">Lançado no Prazo Certo</h3>
@@ -3136,7 +3141,17 @@ $('#usersBox').addEventListener('click', e=>{
 });
 
 /* ===== Unidades ===== */
-async function loadUnidadesView(){ state.unidades = await API.listarUnidades(); renderUnidades(); }
+async function loadUnidadesView(){
+  state.unidades = await API.listarUnidades();
+  state.unidadesErp = await API.unidadesErp().catch(e=>{ toast('Não foi possível carregar a integração das unidades: '+e.message); return state.unidadesErp; });
+  renderUnidades();
+}
+const cfgErpUnidade = cod => state.unidadesErp.unidades[cod] || {};
+function rpServicesCel(cod){
+  const c=cfgErpUnidade(cod), p=state.unidadesErp.padrao||{};
+  const v=(k)=>c[k] ? esc(c[k]) : `<span class="muted">${esc(p[k]||'—')} (padrão)</span>`;
+  return `<div>${v('baseUrl')}</div><div class="sub">Doc. ${v('documento')} · Pendência ${v('codigoPendencia')}</div>`;
+}
 function renderUnidades(){
   const box=$('#unidadesBox'), un=state.unidades;
   miniKpis('#uniKpis',[
@@ -3145,10 +3160,10 @@ function renderUnidades(){
     {i:'users',c:'var(--tag)',l:'Usuários vinculados',v:nf.format(state.usuarios.filter(u=>u.ativo).length),m:'ativos nas unidades'},
     {i:'box',c:'var(--orange)',l:'Produtos importados',v:nf.format(un.reduce((t,u)=>t+listaDaUnidade(u.cod).length,0)),m:'somando todas as lojas'}]);
   box.innerHTML = `<div class="tbl-scroll"><table class="tbl"><thead><tr>
-    <th>Código</th><th>Unidade</th><th>Cidade/UF</th><th>CNPJ</th><th>Responsável</th><th>Telefone</th><th style="width:56px"></th>
+    <th>Código</th><th>Unidade</th><th>Cidade/UF</th><th>CNPJ</th><th>RP Services / pendência</th><th>Responsável</th><th>Telefone</th><th style="width:56px"></th>
   </tr></thead><tbody>` +
     state.unidades.map(u=>`<tr style="cursor:default">
-      <td class="num">${esc(u.cod)}</td><td class="pname">${esc(u.nome)}</td><td>${esc(u.cidade)}/${esc(u.uf)}</td><td>${esc(u.cnpj)}</td><td>${u.responsavel?esc(u.responsavel):'<span class="muted">—</span>'}</td><td>${esc(u.telefone)}</td>
+      <td class="num">${esc(u.cod)}</td><td class="pname">${esc(u.nome)}</td><td>${esc(u.cidade)}/${esc(u.uf)}</td><td>${esc(u.cnpj)}</td><td>${rpServicesCel(u.cod)}</td><td>${u.responsavel?esc(u.responsavel):'<span class="muted">—</span>'}</td><td>${esc(u.telefone)}</td>
       <td><button class="btn btn-ghost btn-icon" type="button" data-edit-unidade="${esc(u.cod)}" aria-label="Editar ${esc(u.nome)}">${ico('edit',16)}</button></td>
     </tr>`).join('') + `</tbody></table></div>`;
 }
@@ -4349,7 +4364,7 @@ function openUserForm(existing){
 /* ===== Cadastro de unidades ===== */
 $('#btnNewUnidade').addEventListener('click', ()=>openUnidadeForm(null));
 function openUnidadeForm(existing){
-  const isEdit=!!existing, u=existing||{};
+  const isEdit=!!existing, u=existing||{}, ue=isEdit?cfgErpUnidade(u.cod):{}, up=state.unidadesErp.padrao||{};
   const body = `<fieldset class="fset"><legend>Identificação</legend><div class="fgrid">
       <div class="field"><label for="un-cod">Código da unidade</label><input class="input" id="un-cod" value="${esc(u.cod||'')}" ${isEdit?'readonly':''} placeholder="Ex.: 003"><div class="err" id="e-un-cod"></div></div>
       <div class="field"><label for="un-nome">Nome da unidade</label><input class="input" id="un-nome" value="${esc(u.nome||'')}"><div class="err" id="e-un-nome"></div></div>
@@ -4371,6 +4386,13 @@ function openUnidadeForm(existing){
       <div class="field"><label for="un-tel">Telefone</label><input class="input" id="un-tel" value="${esc(u.telefone||'')}" placeholder="(00) 0000-0000"></div>
       <div class="field"><label for="un-resp">Responsável</label><input class="input" id="un-resp" value="${esc(u.responsavel||'')}"><div class="err" id="e-un-resp"></div></div>
     </div></fieldset>
+    <fieldset class="fset" style="margin-top:16px"><legend>RP Info — envio de rebaixes (pendência de estoque)</legend><div class="fgrid">
+      <div class="field" style="grid-column:1/-1"><label for="un-rpurl">Endereço do RP Services</label>
+        <div class="inline"><input class="input" id="un-rpurl" value="${esc(ue.baseUrl||'')}" placeholder="${esc(up.baseUrl||'http://servidor:59000')} (padrão)"><button type="button" class="btn btn-ghost" id="btnTestarRp">Testar conexão</button></div>
+        <div class="err" id="e-un-rpurl"></div><div class="msg" id="un-rp-m" aria-live="polite">Em branco usa o endereço de Configurações. Usuário e senha da API são os mesmos para todas as unidades.</div></div>
+      <div class="field"><label for="un-rpdoc">Documento (PES)</label><input class="input" id="un-rpdoc" inputmode="numeric" value="${esc(ue.documento||'')}" placeholder="${esc(up.documento||'')} (padrão)"><div class="err" id="e-un-rpdoc"></div></div>
+      <div class="field"><label for="un-rpcod">Código da pendência</label><input class="input" id="un-rpcod" inputmode="numeric" value="${esc(ue.codigoPendencia||'')}" placeholder="${esc(up.codigoPendencia||'')} (padrão)"><div class="err" id="e-un-rpcod"></div></div>
+    </div></fieldset>
     <fieldset class="fset" style="margin-top:16px"><legend>Integração</legend>
       <div class="field"><label for="un-chave">Chave de validação do sistema</label>
         <div class="reveal"><input class="input" id="un-chave" type="password" value="${esc(u.chave||genKey())}" readonly>
@@ -4383,6 +4405,12 @@ function openUnidadeForm(existing){
   revealField('un-chave');
   liveMask('un-cnpj', maskCNPJ); liveMask('un-cep', maskCEP); liveMask('un-tel', maskPhone);
   $('#btnGerarChave').addEventListener('click', ()=>{ $('#un-chave').value = genKey(); toast('Nova chave gerada.'); });
+  $('#btnTestarRp').addEventListener('click', async ()=>{
+    const b=$('#btnTestarRp'), m=$('#un-rp-m'); b.disabled=true; m.textContent='Testando a conexão…';
+    try{ const r=await API.testarUnidadeErp($('#un-rpurl').value.trim()); m.textContent=r.mensagem||(r.ok?'Conexão estabelecida.':'Falha na conexão.'); m.classList.toggle('below', !r.ok); }
+    catch(err){ m.textContent='Não foi possível testar: '+err.message; m.classList.add('below'); }
+    b.disabled=false;
+  });
   $('#btnBuscarCep').addEventListener('click', ()=>{
     const r = buscarCepLocal($('#un-cep').value), m = $('#un-cep-m');
     if(r.status==='invalido'){ m.textContent='Informe um CEP com 8 números.'; return; }
@@ -4397,11 +4425,16 @@ function openUnidadeForm(existing){
     else if(!isEdit && db.unidades.some(x=>x.cod===cod)) err['un-cod']='Este código já está cadastrado.';
     if(g('un-nome').length<2) err['un-nome']='Informe o nome da unidade.';
     if(g('un-cnpj').replace(/\D/g,'').length!==14) err['un-cnpj']='Informe um CNPJ com 14 números.';
-    if(g('un-resp').length<2) err['un-resp']='Informe o responsável pela unidade.';
+    const rpUrl=g('un-rpurl').replace(/\/+$/,''), rpDoc=g('un-rpdoc'), rpCod=g('un-rpcod');
+    if(rpUrl && !/^https?:\/\/[^\s/]+(:\d+)?(\/\S*)?$/.test(rpUrl)) err['un-rpurl']='Informe o endereço completo. Ex.: http://servidor:59000';
+    if(rpDoc && !/^\d{1,10}$/.test(rpDoc)) err['un-rpdoc']='Só números.';
+    if(rpCod && !/^\d{1,10}$/.test(rpCod)) err['un-rpcod']='Só números.';
     if(Object.keys(err).length){ showErrors(err); return; }
     const rec = { cod, nome:g('un-nome'), cnpj:g('un-cnpj'), ie:g('un-ie'), cep:g('un-cep'), endereco:g('un-end'),
       bairro:g('un-bairro'), cidade:g('un-cidade'), uf:g('un-uf').toUpperCase(), telefone:g('un-tel'), responsavel:g('un-resp'), chave:$('#un-chave').value };
-    const b=$('#mSave'); b.disabled=true; b.textContent='Salvando…';
+    const b=$('#mSave'), lbl=b.textContent; b.disabled=true; b.textContent='Salvando…';
+    try{ state.unidadesErp.unidades = await API.salvarUnidadeErp({unidade:cod, baseUrl:rpUrl, documento:rpDoc, codigoPendencia:rpCod}); }
+    catch(er){ showErrors({'un-rpurl':'Não foi possível salvar a integração: '+er.message}); b.disabled=false; b.textContent=lbl; return; }
     await API.salvarUnidade(rec, isEdit);
     state.unidades = db.unidades; closeModal(); renderUnidades();
     $('#lf').innerHTML = db.unidades.map(x=>`<option value="${esc(x.cod)}">${esc(x.cod)} — ${esc(x.nome)}</option>`).join('');

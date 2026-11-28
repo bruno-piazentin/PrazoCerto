@@ -1,12 +1,20 @@
 ﻿# Rebaixes do Prazo Certo. Cada rebaixe fica gravado em dados\pc_rebaixes.json e e enviado ao ERP como
-# pendencia de estoque (POST /v1.4/pendest/incluir), documento PES 8420 "Pendencia De Produtos - Data Curta",
-# codigo de pendencia 400. Os codigos podem ser trocados em config.json: prazoCerto.rebaixe.{documento,codigoPendencia,tipoPendencia,versao}.
+# pendencia de estoque (POST /v1.4/pendest/incluir).
 # Versao v1.4: o ERP 5.0.3.029 responde 404 no POST da v1.5 e da v1.6 (a documentacao online e de versao mais nova).
+#
+# Configuracao por unidade (tela Unidades, gravada em dados\pc_unidades_erp.json): endereco do RP Services,
+# documento PES e codigo da pendencia. O que ficar em branco usa o padrao: endereco de Configuracoes (config.json erp.baseUrl),
+# documento 8420 "Pendencia De Produtos - Data Curta" e pendencia 400 (padroes trocaveis em config.json prazoCerto.rebaixe).
+# Usuario e senha da API sao os mesmos para todas as unidades.
 #
 #   GET  /api/pc/rebaixes              lista dos rebaixes (mais recentes primeiro)
 #   POST /api/pc/rebaixes              { unidade, motivo, usuario, itens: [{ cod, desc, un, q, preco, precoAnt, validade }] }
 #                                      grava e envia; devolve { rebaixe } com o status do envio
 #   POST /api/pc/rebaixes/reenviar     { id } tenta de novo um rebaixe que nao entrou no ERP
+#   GET  /api/pc/rebaixes/{id}/erp     o que o ERP gravou para o rebaixe
+#   GET  /api/pc/unidades-erp          { padrao, unidades: { '001': { baseUrl, documento, codigoPendencia } } }
+#   POST /api/pc/unidades-erp          { unidade, baseUrl, documento, codigoPendencia } (vazio = padrao)
+#   POST /api/pc/unidades-erp/testar   { baseUrl } testa a autenticacao nesse endereco
 #
 # Status do envio:
 #   processando  o ERP devolveu recibo, mas ainda nao informou a transacao (reenviar so consulta o recibo)
@@ -19,13 +27,52 @@
 
 $MaxRebaixes = 1000
 
-function Get-CfgRebaixe {
-    $c = @{ documento = '8420'; codigoPendencia = '400'; tipoPendencia = 'OU'; versao = 'v1.4' }
+$CamposUnidadeErp = @('baseUrl', 'documento', 'codigoPendencia')
+# Uma sessao (token) por endereco de RP Services. Limpa quando usuario/senha mudam em Configuracoes.
+$SessoesUnidade = @{}
+
+function Get-UnidadesErp {
+    $d = Read-Doc 'unidades_erp'
+    $r = @{}
+    if ($d -is [System.Collections.IDictionary]) {
+        foreach ($k in @($d.Keys)) {
+            $u = @{}
+            foreach ($n in $CamposUnidadeErp) { $u[$n] = [string]$d[$k][$n] }
+            $r[[string]$k] = $u
+        }
+    }
+    return $r
+}
+
+# Sem unidade: o padrao. Com unidade: o que foi cadastrado na tela Unidades, e o padrao no que ficou em branco.
+function Get-CfgRebaixe([string]$Unidade) {
+    $c = @{ documento = '8420'; codigoPendencia = '400'; tipoPendencia = 'OU'; versao = 'v1.4'; baseUrl = [string]$Cfg.erp.baseUrl }
     $pc = $Cfg.PSObject.Properties['prazoCerto']
     if ($pc -and $pc.Value -and $pc.Value.PSObject.Properties['rebaixe']) {
         foreach ($p in $pc.Value.rebaixe.PSObject.Properties) { if ([string]$p.Value) { $c[$p.Name] = [string]$p.Value } }
     }
+    if ($Unidade) {
+        $u = (Get-UnidadesErp)[$Unidade]
+        if ($u) { foreach ($n in $CamposUnidadeErp) { if ($u[$n]) { $c[$n] = $u[$n] } } }
+    }
+    $c.baseUrl = ([string]$c.baseUrl).TrimEnd('/')
     return $c
+}
+
+function Get-SessaoUrl([string]$Url) {
+    $Url = $Url.TrimEnd('/')
+    if (-not $Url -or $Url -eq ([string]$Cfg.erp.baseUrl).TrimEnd('/')) { return $script:Sessao }
+    if (-not $SessoesUnidade.ContainsKey($Url)) {
+        $SessoesUnidade[$Url] = New-ErpSessao ([pscustomobject]@{ erp = [pscustomobject]@{ baseUrl = $Url; usuario = [string]$Cfg.erp.usuario; senha = [string]$Cfg.erp.senha } })
+    }
+    return $SessoesUnidade[$Url]
+}
+
+# Sessao do endereco em que o rebaixe foi enviado (o recibo so existe la). Registros antigos: endereco atual da unidade.
+function Get-SessaoRebaixe($R) {
+    $url = [string]$R['erpUrl']
+    if (-not $url) { $url = (Get-CfgRebaixe ([string]$R['unidade'])).baseUrl }
+    return Get-SessaoUrl $url
 }
 
 function Get-Rebaixes {
@@ -49,8 +96,7 @@ function ConvertTo-DataBr([string]$Iso) {
     return ''
 }
 
-function New-CorpoPendencia($R) {
-    $c = Get-CfgRebaixe
+function New-CorpoPendencia($R, $c) {
     $pend = [System.Collections.ArrayList]::new()
     foreach ($i in @($R['itens'])) {
         [void]$pend.Add(@{
@@ -87,7 +133,7 @@ function New-CorpoPendencia($R) {
 function Test-ReciboRebaixe($R, [int]$Tentativas) {
     for ($t = 0; $t -lt $Tentativas; $t++) {
         if ($t) { Start-Sleep -Milliseconds 1500 }
-        $o = Read-RespostaErp (Invoke-Erp $script:Sessao "/v1.0/pendest/recibo/$($R['recibo'])")
+        $o = Read-RespostaErp (Invoke-Erp (Get-SessaoRebaixe $R) "/v1.0/pendest/recibo/$($R['recibo'])")
         if ($o.ok -and [string]$o.content) {
             $R['transacao'] = [string]$o.content; $R['status'] = 'enviado'; $R['erro'] = ''; $R['enviadoEm'] = [string](Get-Agora)
             return 'enviado'
@@ -109,7 +155,11 @@ function Send-RebaixeErp($R) {
             if ($st -ne 'erro') { return }
             $R['recibo'] = ''
         }
-        $resp = Invoke-ErpPost $script:Sessao "/$((Get-CfgRebaixe).versao)/pendest/incluir" (New-CorpoPendencia $R)
+        # Configuracao atual da unidade (pode ter sido corrigida desde a ultima tentativa); fica gravada no registro.
+        $c = Get-CfgRebaixe ([string]$R['unidade'])
+        if (-not $c.baseUrl) { throw 'Endereço do RP Services não configurado para esta unidade.' }
+        $R['erpUrl'] = $c.baseUrl; $R['documento'] = $c.documento; $R['codigoPendencia'] = $c.codigoPendencia
+        $resp = Invoke-ErpPost (Get-SessaoUrl $c.baseUrl) "/$($c.versao)/pendest/incluir" (New-CorpoPendencia $R $c)
         $o = Read-RespostaErp $resp
         if (-not $o.ok) {
             Write-Host "  Rebaixe $($R['id']): ERP recusou (HTTP $($resp.Status)): $($resp.Body)" -ForegroundColor Yellow
@@ -132,6 +182,49 @@ function Test-ItemRebaixe($I, [string]$Hoje) {
     if (-not ($v -match '^\d{4}-\d{2}-\d{2}$')) { return "Informe a validade do produto $($I['cod'])." }
     if ($v -lt $Hoje) { return "A validade do produto $($I['cod']) já passou: o ERP só aceita validade a partir de hoje." }
     return ''
+}
+
+function Invoke-RotaUnidadesErp($Ctx, [string]$Caminho, [string]$Metodo) {
+    if ($Caminho -eq '/api/pc/unidades-erp' -and $Metodo -eq 'GET') {
+        $p = Get-CfgRebaixe
+        return Send-Json $Ctx 200 @{
+            padrao = @{ baseUrl = [string]$p.baseUrl; documento = [string]$p.documento; codigoPendencia = [string]$p.codigoPendencia }
+            unidades = (Get-UnidadesErp)
+        }
+    }
+
+    if ($Caminho -eq '/api/pc/unidades-erp' -and $Metodo -eq 'POST') {
+        $corpo = Read-CorpoJson $Ctx
+        $un = [string]$corpo['unidade']
+        if (-not ($un -match '^\d{1,6}$')) { return Send-Json $Ctx 400 @{ erro = 'Unidade inválida.' } }
+        $url = ([string]$corpo['baseUrl']).Trim().TrimEnd('/')
+        $docto = ([string]$corpo['documento']).Trim()
+        $cod = ([string]$corpo['codigoPendencia']).Trim()
+        if ($url -and -not (Test-UrlApi $url)) { return Send-Json $Ctx 400 @{ erro = 'Endereço do RP Services inválido. Ex.: http://servidor:59000' } }
+        if ($docto -and -not ($docto -match '^\d{1,10}$')) { return Send-Json $Ctx 400 @{ erro = 'O documento deve ter só números.' } }
+        if ($cod -and -not ($cod -match '^\d{1,10}$')) { return Send-Json $Ctx 400 @{ erro = 'O código da pendência deve ter só números.' } }
+        $mapa = Get-UnidadesErp
+        if ($url -or $docto -or $cod) { $mapa[$un] = @{ baseUrl = $url; documento = $docto; codigoPendencia = $cod } }
+        else { $mapa.Remove($un) }
+        Save-Doc 'unidades_erp' $mapa
+        return Send-Json $Ctx 200 @{ ok = $true; unidades = $mapa }
+    }
+
+    if ($Caminho -eq '/api/pc/unidades-erp/testar' -and $Metodo -eq 'POST') {
+        $corpo = Read-CorpoJson $Ctx
+        $url = ([string]$corpo['baseUrl']).Trim().TrimEnd('/')
+        if (-not $url) { $url = ([string]$Cfg.erp.baseUrl).TrimEnd('/') }
+        if (-not (Test-UrlApi $url)) { return Send-Json $Ctx 200 @{ ok = $false; mensagem = 'Endereço do RP Services inválido.' } }
+        $cfgTeste = [pscustomobject]@{ erp = [pscustomobject]@{ baseUrl = $url; usuario = [string]$Cfg.erp.usuario; senha = [string]$Cfg.erp.senha } }
+        try {
+            Connect-Erp (New-ErpSessao $cfgTeste)
+            return Send-Json $Ctx 200 @{ ok = $true; mensagem = "Conexão estabelecida com $url." }
+        } catch {
+            return Send-Json $Ctx 200 @{ ok = $false; mensagem = [string]$_.Exception.Message }
+        }
+    }
+
+    return Send-Json $Ctx 404 @{ erro = 'Rota nao encontrada' }
 }
 
 function Invoke-RotaRebaixe($Ctx, [string]$Caminho, [string]$Metodo) {
@@ -193,7 +286,7 @@ function Invoke-RotaRebaixe($Ctx, [string]$Caminho, [string]$Metodo) {
         if (-not $r) { return Send-Json $Ctx 404 @{ erro = 'Rebaixe não encontrado.' } }
         $tr = [string]$r['transacao']
         if (-not $tr) { return Send-Json $Ctx 200 @{ pendencias = @(); mensagem = 'Este rebaixe ainda não tem transação no RP Info.' } }
-        $resp = Invoke-Erp $script:Sessao "/v1.2/pendest/pendenciaestoque/lastid/0?Transacao=$([uri]::EscapeDataString($tr))"
+        $resp = Invoke-Erp (Get-SessaoRebaixe $r) "/v1.2/pendest/pendenciaestoque/lastid/0?Transacao=$([uri]::EscapeDataString($tr))"
         $o = Read-RespostaErp $resp
         if (-not $o.ok) { return Send-Json $Ctx 502 @{ erro = "RP Info: $($o.mensagem)" } }
         $bruto = $Json.DeserializeObject($resp.Body)
