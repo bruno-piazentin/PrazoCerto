@@ -19,6 +19,7 @@
 #   /api/pc/val...                     assistente Val (IA), ver lib/val.ps1
 #   /api/pc/rebaixes...                rebaixes e envio ao ERP como pendencia de estoque, ver lib/rebaixe.ps1
 #   /api/pc/unidades-erp...            RP Services, documento e codigo da pendencia de cada unidade, ver lib/rebaixe.ps1
+#   /api/pc/movimentos                 baixas, rebaixes e perdas automaticas (tela Movimento e Relatorios), ver lib/movimentos.ps1
 param([switch]$NaoAbrirNavegador, [string]$Abrir = '')
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +45,7 @@ $Utf8SemBom = New-Object System.Text.UTF8Encoding $false
 . (Join-Path $Raiz 'lib\mobile.ps1')
 . (Join-Path $Raiz 'lib\val.ps1')
 . (Join-Path $Raiz 'lib\rebaixe.ps1')
+. (Join-Path $Raiz 'lib\movimentos.ps1')
 
 $TiposConteudo = @{
     '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'
@@ -146,6 +148,7 @@ function Invoke-RotaPc($Ctx, [string]$Caminho, [string]$Metodo) {
     if ($Caminho.StartsWith('/api/pc/val')) { return Invoke-RotaVal $Ctx $Caminho $Metodo }
     if ($Caminho.StartsWith('/api/pc/rebaixes')) { return Invoke-RotaRebaixe $Ctx $Caminho $Metodo }
     if ($Caminho.StartsWith('/api/pc/unidades-erp')) { return Invoke-RotaUnidadesErp $Ctx $Caminho $Metodo }
+    if ($Caminho -eq '/api/pc/movimentos') { return Invoke-RotaMovimentos $Ctx $Caminho $Metodo }
 
     if ($Caminho -eq '/api/pc/config' -and $Metodo -eq 'GET') {
         $pref = $null

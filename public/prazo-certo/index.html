@@ -848,6 +848,17 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
 
 /* ---------- Demais telas: faixa de indicadores e cartões ---------- */
 .mini-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+/* Relatórios: um cartão por tipo, o selecionado destacado */
+.rel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.rel-card{--k:var(--brand-btn);display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font:inherit;color:inherit;box-shadow:var(--shadow-sm);transition:border-color .15s,box-shadow .15s}
+.rel-card:hover{box-shadow:var(--shadow-lg)}
+.rel-card[aria-selected="true"]{border-color:var(--k);box-shadow:0 0 0 2px color-mix(in srgb,var(--k) 35%,transparent)}
+.rel-card .rel-top{display:flex;align-items:center;gap:8px}
+.rel-card .mk-ico{color:var(--k)}
+.rel-card .rel-l{font-weight:600}
+.rel-card .rel-v{font-size:20px;font-weight:700}
+.rel-card .rel-m{font-size:12.5px;color:var(--muted)}
+.rel-head{padding:12px 16px;display:grid;gap:4px;border-bottom:1px solid var(--line)}
 .mini-kpis:empty{display:none}
 .mk{--k:var(--brand-btn);display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;min-width:0;
   border:1px solid color-mix(in srgb,var(--k) 20%,var(--line));box-shadow:var(--shadow-sm);
@@ -1229,6 +1240,24 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                 </div>
               </div>
 
+              <!-- Relatórios -->
+              <div class="view" id="viewRelatorios" hidden>
+                <div class="page">
+                  <div class="page-head">
+                    <div><h2>Relatórios</h2><p class="muted">Movimentos das lojas no período: perdas, vencidos, salvos, baixados e produtos para resgatar.</p></div>
+                    <div class="head-actions"><button class="btn btn-ghost" id="relCsv" type="button"><span data-ico="load"></span><span class="lbl">Exportar CSV</span></button></div>
+                  </div>
+                  <div class="filterbar movbar">
+                    <select class="input sel" id="relUn" aria-label="Unidade"></select>
+                    <label class="movdate">De <input class="input" id="relDe" type="date" aria-label="Data inicial"></label>
+                    <label class="movdate">Até <input class="input" id="relAte" type="date" aria-label="Data final"></label>
+                    <button class="btn btn-ghost" id="relMes" type="button">Mês atual</button>
+                  </div>
+                  <div class="rel-cards" id="relCards" role="tablist" aria-label="Tipo de relatório"></div>
+                  <div class="panel" id="relBox"></div>
+                </div>
+              </div>
+
               <!-- Motivos de baixa -->
               <div class="view" id="viewMotivos" hidden>
                 <div class="page">
@@ -1339,7 +1368,8 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                         <div class="field"><label for="cf-d1">Alerta crítico: até</label><input class="input" id="cf-d1" inputmode="numeric"><div class="err" id="e-cf-d1"></div></div>
                         <div class="field"><label for="cf-d2">Alerta de atenção: até</label><input class="input" id="cf-d2" inputmode="numeric"><div class="err" id="e-cf-d2"></div></div>
                         <div class="field"><label for="cf-d3">Alerta leve: até</label><input class="input" id="cf-d3" inputmode="numeric"><div class="err" id="e-cf-d3"></div></div>
-                        <div class="msg" style="align-self:end">Alimentam os cartões da tela inicial. O limite de atenção também define a janela do card "Resgatar".</div>
+                        <div class="field"><label for="cf-dv">Vencidos: considerar até</label><input class="input" id="cf-dv" inputmode="numeric"><div class="err" id="e-cf-dv"></div></div>
+                        <div class="msg span2">Alimentam os cartões da tela inicial. O limite de atenção também define a janela do card "Resgatar". Produto com estoque vencido há mais dias do que "Vencidos: considerar até" é baixado automaticamente como <b>perda</b> (só no Prazo Certo, o estoque do RP Info não muda) e não volta a aparecer nos vencidos com a mesma validade.</div>
                         <div class="field span2"><label for="cf-origem">Origem da validade</label>
                           <select class="input" id="cf-origem"></select>
                           <div class="msg" id="cf-origem-m"></div>
@@ -1565,24 +1595,24 @@ const ico = (n,s=18,fill=false) => `<svg width="${s}" height="${s}" viewBox="0 0
 const LOGO = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 6a3 3 0 0 1 3-3h9.5a3 3 0 0 1 2.1.9l10 10a3 3 0 0 1 0 4.2l-9.5 9.5a3 3 0 0 1-4.2 0l-10-10A3 3 0 0 1 3 15.5V6z" fill="#FFCB2E"/><circle cx="9.5" cy="9.5" r="2" fill="#3A2C00"/><path d="M13.5 17.5l3.2 3.2 5.6-6.2" fill="none" stroke="#3A2C00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ===== Menu e permissões ===== */
-const VIEW_LABEL = { dashboard:'Tela inicial', products:'Produtos', movimento:'Movimento', auditoria:'Auditorias', users:'Usuários', unidades:'Unidades / Lojas', fornecedores:'Fornecedores', motivos:'Motivos de baixa', ceps:'CEPs / IBGE', config:'Configurações', sync:'Sincronização' };
-const VIEW_ICON = { dashboard:'home', products:'box', movimento:'exchange', auditoria:'clipboard', users:'users', unidades:'building', fornecedores:'truck', motivos:'flag', ceps:'mapPin', config:'gear', sync:'refresh' };
-const VIEW_SEL = { dashboard:'#viewDashboard', products:'#viewProducts', movimento:'#viewMovimento', auditoria:'#viewAuditoria', users:'#viewUsers', unidades:'#viewUnidades', fornecedores:'#viewFornecedores', motivos:'#viewMotivos', ceps:'#viewCeps', config:'#viewConfig', sync:'#viewSync' };
+const VIEW_LABEL = { dashboard:'Tela inicial', products:'Produtos', movimento:'Movimento', relatorios:'Relatórios', auditoria:'Auditorias', users:'Usuários', unidades:'Unidades / Lojas', fornecedores:'Fornecedores', motivos:'Motivos de baixa', ceps:'CEPs / IBGE', config:'Configurações', sync:'Sincronização' };
+const VIEW_ICON = { dashboard:'home', products:'box', movimento:'exchange', relatorios:'report', auditoria:'clipboard', users:'users', unidades:'building', fornecedores:'truck', motivos:'flag', ceps:'mapPin', config:'gear', sync:'refresh' };
+const VIEW_SEL = { dashboard:'#viewDashboard', products:'#viewProducts', movimento:'#viewMovimento', relatorios:'#viewRelatorios', auditoria:'#viewAuditoria', users:'#viewUsers', unidades:'#viewUnidades', fornecedores:'#viewFornecedores', motivos:'#viewMotivos', ceps:'#viewCeps', config:'#viewConfig', sync:'#viewSync' };
 const MENU_GROUPS = [
   { label:null, items:['dashboard'] },
-  { label:'Operação', items:['products','movimento','auditoria'] },
+  { label:'Operação', items:['products','movimento','relatorios','auditoria'] },
   { label:'Cadastros', items:['users','unidades','fornecedores','motivos','ceps'] },
   { label:'Sistema', items:['config','sync'] }
 ];
-const WEB_ONLY = ['users','unidades','fornecedores','motivos','ceps','config','sync'];
+const WEB_ONLY = ['relatorios','users','unidades','fornecedores','motivos','ceps','config','sync'];
 const PERFIL_PERMS = {
-  'Administrador': ['dashboard','products','movimento','auditoria','users','unidades','fornecedores','motivos','ceps','config','sync'],
-  'Gerente':       ['dashboard','products','movimento','auditoria','fornecedores','motivos','sync'],
+  'Administrador': ['dashboard','products','movimento','relatorios','auditoria','users','unidades','fornecedores','motivos','ceps','config','sync'],
+  'Gerente':       ['dashboard','products','movimento','relatorios','auditoria','fornecedores','motivos','sync'],
   'Repositor':     ['dashboard','products','movimento','auditoria']
 };
 const PERFIS = {
   'Administrador':'Acessa todas as telas, inclusive usuários, unidades e configurações. Pode excluir auditorias.',
-  'Gerente':'Cadastra produtos e fornecedores, acompanha e exclui auditorias e vê a sincronização.',
+  'Gerente':'Cadastra produtos e fornecedores, acompanha e exclui auditorias, gera relatórios e vê a sincronização.',
   'Repositor':'Consulta produtos, marca itens e executa auditorias.'
 };
 
@@ -1782,6 +1812,9 @@ const API = {
   async salvarUnidadeErp(cfg){ const {dados} = await ERP.post('/api/pc/unidades-erp', cfg); return dados.unidades || {}; },
   async testarUnidadeErp(baseUrl){ const {dados} = await ERP.post('/api/pc/unidades-erp/testar', {baseUrl}); return dados; },
   async baixarProdutos(itens){ await wait(200); return itens; },
+  /* Movimentos gravados no servidor (dados/pc_movimentos.json): tela Movimento, perdas automáticas e Relatórios. */
+  async movimentos(){ const d = await ERP.get('/api/pc/movimentos'); return (d && d.movimentos) || []; },
+  async registrarMovimentos(lista){ const {dados} = await ERP.post('/api/pc/movimentos', {movimentos:lista}); return dados.movimentos || []; },
   async listarFornecedores(){ return db.fornecedores; },
   async salvarFornecedor(f,isEdit){ await wait(200); if(isEdit){ Object.assign(db.fornecedores.find(x=>x.cod===f.cod), f); } else { db.fornecedores.unshift(f); } return f; },
   async listarCeps(){ return db.ceps; },
@@ -1880,7 +1913,7 @@ const state = {
   marcas:[],
   user:null, perms:[], filial:'', view:'dashboard', compact:false,
   q:'', departamento:'', sort:'validade', filter:'all', selected:null, detailH:null, loading:false,
-  config:{ d1:3, d2:15, d3:30, sync:30,
+  config:{ d1:3, d2:15, d3:30, diasVencidos:60, sync:30,
     syncTipos:['unidades','marcas','fornecedores','produtos','validades','grupos','departamentos','cidades'], envioTipos:['marcacoes','auditorias'],
     api:{url:'', user:'', pass:'', temSenha:false} },
   produtos:[], porUn:{}, usuarios:[], unidades:[], fornecedores:[], ceps:[], cepsImportedAt:null,
@@ -1936,7 +1969,7 @@ async function carregarConfigServidor(){
     if(!c) return;
     state.config.api = {url:c.url||'', user:c.usuario||'', pass:'', temSenha:!!c.temSenha};
     const p = c.preferencias;
-    if(p){ ['d1','d2','d3','sync'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; }
+    if(p){ ['d1','d2','d3','sync','diasVencidos'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; }
   }catch(_){ /* mantém os padrões */ }
 }
 
@@ -1958,6 +1991,7 @@ function showView(v){
   $('#pageTitle').textContent = VIEW_LABEL[v];
   if(v==='config') renderConfig();
   if(v==='sync') renderSync();
+  if(v==='relatorios') renderRelatorio();
 }
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-view]'); if(!b) return;
@@ -2006,7 +2040,7 @@ $('#dashUn').addEventListener('change', e=>{ state.dashUn=e.target.value; render
 function dashBuckets(list){
   const c=state.config, el=list.filter(emAlerta), n=nearest;
   return {
-    venc: el.filter(p=>n(p)<0),
+    venc: el.filter(p=>n(p)<0 && n(p)>=-diasVencidos()),
     b1: el.filter(p=>n(p)>=0 && n(p)<=c.d1),
     b2: el.filter(p=>n(p)>c.d1 && n(p)<=c.d2),
     b3: el.filter(p=>n(p)>c.d2 && n(p)<=c.d3),
@@ -2029,12 +2063,13 @@ function renderDashboard(){
     return;
   }
   const elegiveis = views.filter(emAlerta);
-  const salvos = elegiveis.filter(p=>p.marcado && nearest(p)>=0);
   const janela = elegiveis.filter(p=>nearest(p)>=0 && nearest(p)<=c.d2);
   const resgatar = janela.filter(p=>!p.marcado);
-  /* Tendência: 3 meses fechados + hoje (perdas e salvos) */
+  /* Perdas = baixados automaticamente no mês (vencidos sem tratamento); salvos = itens com rebaixe no mês. */
+  const perdas = perdasDoMes(dashUnits()), salvos = salvosDoMes(dashUnits());
+  /* Tendência: 3 meses fechados + mês atual (perdas e salvos) */
   const h=histDash(), ms=[h.m3,h.m2,h.m1], avg=f=>ms.reduce((t,m)=>t+m[f],0)/3;
-  const vP=sumVal(b.venc), vS=sumVal(salvos), vR=sumVal(resgatar);
+  const vP=perdas.reduce((s,m)=>s+valorMov(m),0), vS=salvos.reduce((s,i)=>s+i.q*i.preco,0), vR=sumVal(resgatar);
   const comEst=views.filter(p=>p.est>0), ctrl=comEst.filter(p=>p.controle!=='Nenhum');
   const pctCtrl=comEst.length?Math.round(ctrl.length/comEst.length*100):0, pctResg=janela.length?Math.round(resgatar.length/janela.length*100):0;
   const qtd = n => `${nf.format(n)} ${n===1?'produto':'produtos'}`;
@@ -2044,9 +2079,9 @@ function renderDashboard(){
       <div class="kpi-val">${val}</div><div class="kpi-meta">${meta}</div><div class="kpi-foot">${foot}</div></div>`;
   const barra = (pct,txt)=>`<div class="kpi-bar"><div class="vz-track"><i style="width:${pct}%"></i></div><span>${txt}</span></div>`;
   kpi.innerHTML =
-    card('perdas','alert','Perdas',brl.format(vP),`${qtd(b.venc.length)} vencidos em estoque`,
+    card('perdas','alert','Perdas',brl.format(vP),`${qtd(perdas.length)} vencidos há mais de ${diasVencidos()} dias, baixados no mês`,
       `${tend(vP,'perdasVenc',true)}${spark([...ms.map(m=>m.perdasVenc),vP],'var(--red)')}`) +
-    card('salvos','shield','Salvos',brl.format(vS),`${qtd(salvos.length)} marcados antes de vencer`,
+    card('salvos','shield','Salvos',brl.format(vS),`${qtd(salvos.length)} com rebaixe no mês`,
       `${tend(vS,'salvos',false)}${spark([...ms.map(m=>m.salvos),vS],'var(--green)')}`) +
     card('resgatar','rescue','Resgatar',brl.format(vR),`${qtd(resgatar.length)} vencem em até ${c.d2} dias, sem ação`,
       barra(pctResg,`${pctResg}% da janela de ${c.d2} dias sem ação`)) +
@@ -2058,7 +2093,7 @@ function renderDashboard(){
       <div class="bnum">${nf.format(lista.length)}</div><div class="bk-val">${brl.format(sumVal(lista))}</div>
       <div class="vz-track"><i style="width:${pct}%"></i></div><div class="bhint">${pct}% dos produtos com validade</div></div>`; };
   row.innerHTML =
-    bc('venc','var(--ink)','alert',b.venc,'Vencidos') +
+    bc('venc','var(--ink)','alert',b.venc,`Vencidos (até ${diasVencidos()} dias)`) +
     bc('b1','var(--red)','clock',b.b1,`Até ${c.d1} dias`) +
     bc('b2','var(--orange)','clock',b.b2,`${c.d1+1} a ${c.d2} dias`) +
     bc('b3','var(--amber)','calendar',b.b3,`${c.d2+1} a ${c.d3} dias`) +
@@ -2096,10 +2131,10 @@ $('#topTodos').addEventListener('click', ()=>showView('products'));
 function bucketData(k){
   const views=dashViews(), c=state.config, b=dashBuckets(views), el=views.filter(emAlerta);
   const T={
-    venc:['Produtos vencidos',b.venc], perdas:['Perdas: produtos vencidos em estoque',b.venc],
+    venc:[`Produtos vencidos (até ${diasVencidos()} dias)`,b.venc],
+    perdas:['Perdas: baixados automaticamente no mês',perdasDoMes(dashUnits()).map(m=>({...(listaDaUnidade(m.unidade).find(x=>x.cod===m.prodCod)||{cod:m.prodCod,desc:m.desc,un:m.un,departamento:'',preco:m.preco}), est:Math.abs(m.qtd), _un:m.unidade}))],
     b1:[`Vencendo em até ${c.d1} dias`,b.b1], b2:[`Vencendo de ${c.d1+1} a ${c.d2} dias`,b.b2],
     b3:[`Vencendo de ${c.d2+1} a ${c.d3} dias`,b.b3], b4:[`Vencendo acima de ${c.d3} dias`,b.b4],
-    salvos:['Salvos: marcados antes de vencer',el.filter(p=>p.marcado && nearest(p)>=0)],
     resgatar:[`Resgatar: vencem em até ${c.d2} dias, sem ação`,el.filter(p=>!p.marcado && nearest(p)>=0 && nearest(p)<=c.d2)]
   };
   return T[k];
@@ -2126,7 +2161,10 @@ function openBucketList(k){
   bd.addEventListener('click',e=>go(e.target.closest('[data-top]')));
   bd.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest('[data-top]'); if(r){ e.preventDefault(); go(r); } });
 }
-(()=>{ const act=e=>{ const c=e.target.closest('[data-bk]'); if(c) openBucketList(c.dataset.bk); };
+(()=>{ const act=e=>{ const c=e.target.closest('[data-bk]'); if(!c) return;
+    /* Perdas e salvos são movimentos do mês: abrem o relatório; os demais cartões listam produtos. */
+    if((c.dataset.bk==='perdas' || c.dataset.bk==='salvos') && state.perms.includes('relatorios')){ abrirRelatorio(c.dataset.bk, plus(0).slice(0,8)+'01', plus(0)); return; }
+    openBucketList(c.dataset.bk); };
   ['#kpiRow','#bucketRow'].forEach(id=>{ const el=$(id); el.addEventListener('click',act); el.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-bk]')){ e.preventDefault(); act(e); } }); }); })();
 
 /* ===== Tela inicial: 20 produtos mais próximos do vencimento ===== */
@@ -2313,18 +2351,35 @@ const nearestDate = p => {
   return (usaPen && daysTo(p.pen.v) < daysTo(p.ult.v)) ? p.pen.v : p.ult.v;
 };
 const nearest = p => daysTo(nearestDate(p));
+/* Perdas automáticas: estoque vencido há mais de "diasVencidos" dias (Configurações) é baixado no Prazo Certo como perda
+   e sai dos vencidos. A chave unidade|produto|validade fica gravada no movimento: com a mesma validade o produto não volta
+   (estoque residual de quando a loja não controlava validade). Não altera o estoque do RP Info. */
+const diasVencidos = () => Number(state.config.diasVencidos)||60;
+const perdaChave = (un,cod,val) => `${un}|${cod}|${val}`;
+let perdasSet = new Set();
+function atualizarPerdasSet(){ perdasSet = new Set(state.movimentos.filter(m=>m.auto && m.chave).map(m=>m.chave)); }
+const perdaAutoBaixada = (p,un) => perdasSet.size>0 && nearest(p)<0 && perdasSet.has(perdaChave(un||p._un||state.filial, p.cod, nearestDate(p)));
 /* Só há o que vencer quando há estoque: estoque zerado ou negativo (comum no ERP) fica fora dos alertas. */
-const emAlerta = p => p.controle!=='Nenhum' && p.est>0;
+const emAlerta = p => p.controle!=='Nenhum' && p.est>0 && !perdaAutoBaixada(p);
+const valorMov = m => Math.abs(Number(m.qtd)||0) * (Number(m.preco)||0);
+const naData = (d,de,ate) => (!de || d>=de) && (!ate || d<=ate);
+const perdasNoPeriodo = (units,de,ate) => state.movimentos.filter(m=>m.auto && m.tipo==='Perda' && units.includes(m.unidade) && naData(m.data,de,ate));
+/* Itens rebaixados no período (um por produto de cada rebaixe), com os dados do rebaixe. */
+const salvosNoPeriodo = (units,de,ate) => state.rebaixes.filter(r=>units.includes(r.unidade) && naData(String(r.criadoEm||'').slice(0,10),de,ate))
+  .flatMap(r=>(r.itens||[]).map(i=>({...i, rebaixe:r})));
+const perdasDoMes = units => perdasNoPeriodo(units, plus(0).slice(0,8)+'01', plus(0));
+const salvosDoMes = units => salvosNoPeriodo(units, plus(0).slice(0,8)+'01', plus(0));
 function categoria(p){
   if(p.controle==='Nenhum') return 'none';
   if(!(p.est>0)) return 'nostock';
+  if(perdaAutoBaixada(p)) return 'perda';
   const d = nearest(p);
   if(d<0) return 'expired';
   if(d<=7) return 'crit';
   if(d<=30) return 'warn';
   return 'ok';
 }
-const situacaoChip = p => p.controle==='Nenhum' ? `<span class="st st-off">Sem controle</span>` : !(p.est>0) ? `<span class="st st-off">Sem estoque</span>` : stChip(nearest(p));
+const situacaoChip = p => p.controle==='Nenhum' ? `<span class="st st-off">Sem controle</span>` : !(p.est>0) ? `<span class="st st-off">Sem estoque</span>` : perdaAutoBaixada(p) ? `<span class="st st-expired">Perda: baixado automaticamente</span>` : stChip(nearest(p));
 /* Critérios do escopo de produtos (usado na lista de Produtos, Carregar auditoria, Baixa e Rebaixe) */
 function scopeMatch(p,c){
   if(c.vi || c.vf){ if(p.controle==='Nenhum') return false; const d=nearestDate(p); if(c.vi && d<c.vi) return false; if(c.vf && d>c.vf) return false; }
@@ -2356,7 +2411,7 @@ function visibleProducts(){
 function renderChips(){
   const base = state.produtos;
   const count = f => f==='all'?base.length : f==='marked'?base.filter(p=>p.marcado).length : base.filter(p=>categoria(p)===f).length;
-  const defs = [['all','Todos'],['expired','Vencidos','red'],['crit','Até 7 dias','orange'],['warn','8 a 30 dias','amber'],['nostock','Sem estoque'],['none','Sem controle'],['marked','Marcados']];
+  const defs = [['all','Todos'],['expired','Vencidos','red'],['perda','Perdas (baixa automática)','ink'],['crit','Até 7 dias','orange'],['warn','8 a 30 dias','amber'],['nostock','Sem estoque'],['none','Sem controle'],['marked','Marcados']];
   $('#chips').innerHTML = defs.map(([k,l,c])=>`<button type="button" class="chip" data-filter="${k}" aria-pressed="${state.filter===k}">${c?`<span class="dot" style="background:var(--${c})"></span>`:''}${k==='marked'?ico('flag',14,true):''}${l}<span class="n">${nf.format(count(k))}</span></button>`).join('');
 }
 const flagHTML = p => p.marcado ? `<span class="flag" role="img" aria-label="Marcado">${ico('flag',16,true)}</span>` : '';
@@ -2672,6 +2727,8 @@ async function carregarDadosErp(){
   if(state.selected && !byCod(state.selected)) closeDetail();
   renderChips(); renderList(); renderDashboard(); renderFornecedores(); renderMovimento(); renderTasks(); renderUnidades(); renderCeps();
   if(state.selected) renderDetail();
+  if(state.view==='relatorios') renderRelatorio();
+  processarPerdasAuto();
   if(state.view==='sync') renderSync();
   if(!state.produtos.length && !state.syncing) toast('Nenhum produto importado desta loja ainda. Use o botão de sincronizar para buscar no RP Info.');
 }
@@ -2777,12 +2834,12 @@ $('#syncCard').addEventListener('click', e=>{ if(e.target.closest('#btnSyncNow')
 /* ===== Configurações ===== */
 function renderConfig(){
   const c=state.config;
-  $('#cf-d1').value=c.d1; $('#cf-d2').value=c.d2; $('#cf-d3').value=c.d3; $('#cf-sync').value=String(c.sync);
+  $('#cf-d1').value=c.d1; $('#cf-d2').value=c.d2; $('#cf-d3').value=c.d3; $('#cf-dv').value=diasVencidos(); $('#cf-sync').value=String(c.sync);
   const ori = c.origemValidade || 'ambos';
   $('#cf-origem').innerHTML = Object.entries(ORIGENS_VALIDADE).map(([k,o])=>`<option value="${k}"${k===ori?' selected':''}>${esc(o.nome)}</option>`).join('');
   $('#cf-origem-m').textContent = ORIGENS_VALIDADE[ori].desc;
   $('#cf-valor').innerHTML = Object.entries(VALOR_DIVERGENCIA).map(([k,n])=>`<option value="${k}"${k===baseDivergencia()?' selected':''}>${n}</option>`).join('');
-  ['cf-d1','cf-d2','cf-d3'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#e-'+i).textContent=''; });
+  ['cf-d1','cf-d2','cf-d3','cf-dv'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#e-'+i).textContent=''; });
   const a=c.api||{url:'',user:'',pass:'',temSenha:false};
   $('#cf-api-url').value=a.url; $('#cf-api-user').value=a.user; $('#cf-api-pass').value='';
   $('#cf-api-pass').placeholder = a.temSenha ? 'Senha salva no servidor. Deixe em branco para manter.' : 'Informe a senha da API';
@@ -2822,20 +2879,22 @@ $('#cf-api-test').addEventListener('click', async ()=>{
 });
 $('#cfgForm').addEventListener('submit', async e=>{
   e.preventDefault();
-  const d1=Number($('#cf-d1').value), d2=Number($('#cf-d2').value), d3=Number($('#cf-d3').value);
+  const d1=Number($('#cf-d1').value), d2=Number($('#cf-d2').value), d3=Number($('#cf-d3').value), dv=Number($('#cf-dv').value);
   let ok=true;
-  ['cf-d1','cf-d2','cf-d3'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#e-'+i).textContent=''; });
+  ['cf-d1','cf-d2','cf-d3','cf-dv'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#e-'+i).textContent=''; });
   const bad=(id,msg)=>{ $('#'+id).classList.add('invalid'); $('#e-'+id).textContent=msg; ok=false; };
   if(!Number.isInteger(d1) || d1<1) bad('cf-d1','Informe um número inteiro maior que zero.');
   if(!Number.isInteger(d2) || d2<=d1) bad('cf-d2','Precisa ser maior que o alerta crítico.');
   if(!Number.isInteger(d3) || d3<=d2) bad('cf-d3','Precisa ser maior que o alerta de atenção.');
+  if(!Number.isInteger(dv) || dv<1 || dv>3650) bad('cf-dv','Informe um número de dias entre 1 e 3650.');
   const api=lerApi(); if(!api) ok=false;
   const syncTipos=$$('#cf-tipos [data-tp]').filter(x=>x.checked).map(x=>x.dataset.tp);
   $('#e-cf-tipos').textContent=''; if(!syncTipos.length){ $('#e-cf-tipos').textContent='Selecione ao menos um tipo de comunicação.'; ok=false; }
   const raio=Number($('#cf-ia-raio').value); $('#e-cf-ia-raio').textContent=''; $('#cf-ia-raio').classList.remove('invalid');
   if(!Number.isInteger(raio)||raio<1||raio>200){ $('#cf-ia-raio').classList.add('invalid'); $('#e-cf-ia-raio').textContent='Informe um raio entre 1 e 200 km.'; ok=false; }
   if(!ok) return;
-  const preferencias = { d1, d2, d3, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev) };
+  if(dv<diasVencidos() && !(await confirmDialog(`Reduzir para ${dv} dias?`, `Os produtos com estoque vencidos há mais de ${dv} dias serão baixados automaticamente como perda e não voltarão aos vencidos com a mesma validade.`, {danger:true}))) return;
+  const preferencias = { d1, d2, d3, diasVencidos:dv, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev) };
   const origemMudou = preferencias.origemValidade !== (state.config.origemValidade||'ambos');
   const b=$('#cfSave'); b.disabled=true; b.textContent='Salvando…';
   try{
@@ -2847,15 +2906,62 @@ $('#cfgForm').addEventListener('submit', async e=>{
     const mesmaApi = old.url===api.url && old.user===api.user && !api.pass;
     state.config = { ...preferencias, api:{url:api.url, user:api.user, pass:'', temSenha:!!dados.temSenha}, apiStatus: mesmaApi ? state.config.apiStatus : 'idle' };
     if(origemMudou){ recalcularValidades(); renderChips(); renderList(); if(state.selected) renderDetail(); }
-    renderConfig(); renderDashboard(); toast('Configurações salvas.');
+    renderConfig(); renderChips(); renderList(); renderDashboard(); toast('Configurações salvas.');
+    processarPerdasAuto();
   }catch(err){ toast('Não foi possível salvar: '+err.message); }
   finally{ b.disabled=false; b.textContent='Salvar configurações'; }
 });
 
 /* ===== Movimento ===== */
-function addMov(prodCod, tipo, qtd, estoque, origem, motivo, unidade){
-  db.movimentos.unshift({id:nextMovId++, data:plus(0), hora:nowHM(), prodCod, unidade:unidade||state.filial, tipo, qtd, estoque, origem, motivo:motivo||'', usuario:state.user?state.user.usuario:'admin'});
+/* Lança na tela na hora e grava no servidor em lote (vários itens de uma baixa ou rebaixe vão numa chamada só). */
+let movFila=[], movFilaT=null;
+function addMov(prodCod, tipo, qtd, estoque, origem, motivo, unidade, extra){
+  const p=listaDaUnidade(unidade||state.filial).find(x=>x.cod===prodCod) || byCod(prodCod);
+  const m={id:'n'+(nextMovId++), data:plus(0), hora:nowHM(), prodCod, unidade:unidade||state.filial, tipo, qtd, estoque, origem, motivo:motivo||'',
+    usuario:state.user?state.user.usuario:'admin', desc:p?p.desc:'', un:p?p.un:'', preco:p?p.preco:0, ...(extra||{})};
+  db.movimentos.unshift(m);
   state.movimentos = db.movimentos; renderMovimento();
+  movFila.push(m); clearTimeout(movFilaT); movFilaT=setTimeout(enviarMovimentos,0);
+}
+async function enviarMovimentos(){
+  const lote=movFila; movFila=[]; if(!lote.length) return;
+  try{
+    const salvos = await API.registrarMovimentos(lote.map(({id,data,hora,...r})=>r));
+    lote.forEach((m,i)=>{ const s=salvos[i]; if(s) Object.assign(m,{id:s.id, data:s.data, hora:s.hora}); });
+  }catch(e){ toast('Movimento lançado, mas não foi gravado no servidor: '+e.message); }
+}
+async function carregarMovimentos(){
+  db.movimentos = await API.movimentos();
+  state.movimentos = db.movimentos; state.movCarregados = true;
+  atualizarPerdasSet(); renderChips(); renderList(); renderDashboard(); renderMovimento();
+  if(state.view==='relatorios') renderRelatorio();
+  processarPerdasAuto();
+}
+/* Baixa automática como perda do estoque vencido há mais de "diasVencidos" dias. Roda depois de carregar produtos e
+   movimentos e ao salvar Configurações; o servidor descarta chaves já gravadas (outro computador pode ter baixado antes). */
+let perdasRodando=false;
+async function processarPerdasAuto(){
+  if(perdasRodando || !state.movCarregados || state.loading || !state.user) return;
+  const lim=diasVencidos(), cand=[];
+  Object.entries(state.porUn||{}).forEach(([un,lista])=>(lista||[]).forEach(p=>{
+    if(p.controle==='Nenhum' || !(p.est>0)) return;
+    const d=nearest(p); if(!(d < -lim)) return;
+    const val=nearestDate(p), ch=perdaChave(un,p.cod,val); if(perdasSet.has(ch)) return;
+    cand.push({unidade:un, prodCod:p.cod, desc:p.desc, un:p.un, tipo:'Perda', qtd:-p.est, estoque:p.est, preco:p.preco,
+      origem:`Baixa automática — vencido há ${-d} dias (validade ${fmtDate(val)})`, motivo:'Vencido sem tratamento',
+      usuario:'automatico', auto:true, chave:ch, validade:val, diasVencido:-d});
+  }));
+  if(!cand.length) return;
+  perdasRodando=true;
+  try{
+    let n=0;
+    for(let i=0;i<cand.length;i+=500) n += (await API.registrarMovimentos(cand.slice(i,i+500))).length;
+    db.movimentos = await API.movimentos(); state.movimentos = db.movimentos;
+    atualizarPerdasSet(); renderChips(); renderList(); renderDashboard(); renderMovimento();
+    if(state.view==='relatorios') renderRelatorio();
+    if(n) toast(`${nf.format(n)} ${n===1?'produto vencido':'produtos vencidos'} há mais de ${lim} dias ${n===1?'foi baixado':'foram baixados'} automaticamente como perda.`);
+  }catch(e){ toast('Não foi possível registrar as perdas automáticas: '+e.message); }
+  finally{ perdasRodando=false; }
 }
 const TIPO_CHIP = { 'Entrada':'st-ok', 'Saída':'st-off', 'Perda':'st-expired', 'Ajuste':'st-warn', 'Rebaixa':'st-warn' };
 function fillMovMotivo(){
@@ -2978,7 +3084,7 @@ function renderMovimento(){
     list.map(m=>{
       const p = byCod(m.prodCod), un = p?p.un:'';
       return `<tr style="cursor:default"><td>${fmtDate(m.data)} ${m.hora}</td>
-        <td><div class="pname">${p?esc(p.desc):'Produto removido'}</div><div class="sub">Cód. ${m.prodCod}</div></td>
+        <td><div class="pname">${p?esc(p.desc):m.desc?esc(m.desc):'Produto removido'}</div><div class="sub">Cód. ${m.prodCod}</div></td>
         <td>${esc(unidadeNome(m.unidade))}</td>
         <td><span class="st ${TIPO_CHIP[m.tipo]||'st-off'}">${m.tipo}</span></td>
         <td>${m.motivo?esc(m.motivo):'<span class="muted">—</span>'}</td>
@@ -2996,6 +3102,110 @@ $('#movLimpar').addEventListener('click', ()=>{
   state.movQ=state.movTipo=state.movMotivo=state.movDe=state.movAte='';
   ['movQ','movTipo','movDe','movAte'].forEach(id=>{ $('#'+id).value=''; }); fillMovMotivo(); renderMovimento();
 });
+
+/* ===== Relatórios: movimentos das lojas por período =====
+   Perdas: baixados automaticamente (vencidos sem tratamento) · Vencidos: venceram no período e seguem em estoque ·
+   Salvos: itens com rebaixe · Baixados: só sofreram baixa (tela Movimento) · Resgatar: vencem no período e ainda dá para rebaixar. */
+const REL_TIPOS = {
+  perdas:   {l:'Perdas',   i:'alert',  c:'var(--red)',       d:'Baixados automaticamente: vencidos sem tratamento'},
+  vencidos: {l:'Vencidos', i:'clock',  c:'var(--ink)',       d:'Venceram no período e continuam em estoque'},
+  salvos:   {l:'Salvos',   i:'shield', c:'var(--green)',     d:'Produtos que receberam rebaixe'},
+  baixados: {l:'Baixados', i:'trash',  c:'var(--orange)',    d:'Produtos que só sofreram baixa'},
+  resgatar: {l:'Resgatar', i:'rescue', c:'var(--brand-btn)', d:'Vencem no período e ainda podem ser rebaixados'}
+};
+const rel = { tipo:'perdas', un:'', de:'', ate:'' };
+function abrirRelatorio(tipo, de, ate){ rel.tipo=tipo; rel.de=de; rel.ate=ate; showView('relatorios'); }
+const relUnits = () => rel.un ? [rel.un] : accessUnits(state.user);
+const ontem = () => plus(-1);
+/* Colunas: [título, campo, tipo] — d data, t texto, n número, brl moeda, prod produto (descrição + código) */
+const REL_COLS = {
+  perdas:   [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Dias vencido','dias','n'],['Preço de venda','preco','brl'],['Valor da perda','valor','brl']],
+  vencidos: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias vencido','dias','n'],['Estoque','q','n'],['Preço de venda','preco','brl'],['Valor em estoque','valor','brl']],
+  salvos:   [['Data','data','d'],['Rebaixe','rb','t'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Preço anterior','precoAnt','brl'],['Novo preço','preco','brl'],['Desconto','desconto','brl'],['Valor recuperado','valor','brl'],['RP Info','erp','t']],
+  baixados: [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Tipo','tipoMov','t'],['Motivo','motivo','t'],['Qtde','q','n'],['Preço de venda','preco','brl'],['Valor','valor','brl'],['Usuário','usuario','t']],
+  resgatar: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias para vencer','dias','n'],['Estoque','q','n'],['Preço de venda','preco','brl'],['Valor em estoque','valor','brl'],['Ação','acao','t']]
+};
+function relDados(tipo){
+  const units=relUnits(), de=rel.de, ate=rel.ate, hoje=plus(0);
+  const views=()=>units.flatMap(un=>listaDaUnidade(un).map(p=>unitView(p,un)));
+  const base=(un,cod,desc,uni)=>({loja:unidadeNome(un), cod, desc, uni});
+  let rows=[];
+  if(tipo==='perdas') rows = perdasNoPeriodo(units,de,ate).map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, q:Math.abs(m.qtd), validade:m.validade, dias:m.diasVencido, preco:m.preco, valor:valorMov(m)}));
+  else if(tipo==='salvos') rows = salvosNoPeriodo(units,de,ate).map(i=>({...base(i.rebaixe.unidade,i.cod,i.desc,i.un), data:String(i.rebaixe.criadoEm).slice(0,10), rb:`nº ${i.rebaixe.id}`, q:i.q, validade:i.validade,
+      precoAnt:i.precoAnt, preco:i.preco, desconto:i.q*(i.precoAnt-i.preco), valor:i.q*i.preco, erp:(RB_STATUS[i.rebaixe.status]||RB_STATUS.erro)[1]}));
+  else if(tipo==='baixados') rows = state.movimentos.filter(m=>!m.auto && String(m.origem||'').startsWith('Baixa') && units.includes(m.unidade) && naData(m.data,de,ate))
+      .map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, tipoMov:m.tipo, motivo:m.motivo, q:Math.abs(m.qtd), preco:m.preco, valor:valorMov(m), usuario:usuarioNome(m.usuario)}));
+  else if(tipo==='vencidos'){
+    const fim = ate && ate<ontem() ? ate : ontem();
+    rows = views().filter(p=>emAlerta(p) && nearest(p)<0 && naData(nearestDate(p),de,fim))
+      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:-nearest(p), q:p.est, preco:p.preco, valor:p.est*p.preco}));
+  }
+  else if(tipo==='resgatar'){
+    const ini = de && de>hoje ? de : hoje;
+    const rebaixados = new Set(salvosNoPeriodo(units,de,ate).map(i=>i.rebaixe.unidade+'|'+i.cod));
+    rows = views().filter(p=>emAlerta(p) && nearest(p)>=0 && naData(nearestDate(p),ini,ate))
+      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:nearest(p), q:p.est, preco:p.preco, valor:p.est*p.preco,
+        acao: rebaixados.has(p._un+'|'+p.cod) ? 'Rebaixado' : p.marcado ? 'Marcado' : 'Sem ação'}));
+  }
+  const datado = rows.length && rows[0].data!=null;
+  const nm=(a,b)=>String(a.desc||'').localeCompare(String(b.desc||''),'pt-BR');
+  rows.sort((a,b)=> datado ? String(b.data).localeCompare(String(a.data)) || nm(a,b) : String(a.validade).localeCompare(String(b.validade)) || nm(a,b));
+  return { rows, valor:rows.reduce((s,r)=>s+(r.valor||0),0) };
+}
+function relCel(r,[,k,t]){
+  const v=r[k];
+  if(t==='prod') return `<div class="pname">${esc(r.desc||'')}</div><div class="sub">Cód. ${esc(r.cod)}</div>`;
+  if(v==null || v==='') return '<span class="muted">—</span>';
+  if(t==='d') return fmtDate(v);
+  if(t==='brl') return brl.format(v);
+  if(t==='n') return `${nf.format(v)}${k==='q'&&r.uni?' '+esc(r.uni):''}`;
+  return esc(v);
+}
+function fillRelUn(){
+  const units=accessUnits(state.user), sel=$('#relUn');
+  if(rel.un && !units.includes(rel.un)) rel.un='';
+  sel.innerHTML = (units.length>1?`<option value="">Todas as unidades (${units.length})</option>`:'') + units.map(u=>`<option value="${esc(u)}"${u===rel.un?' selected':''}>${esc(unidadeNome(u))}</option>`).join('');
+  if(units.length===1) rel.un=units[0];
+}
+function renderRelatorio(){
+  if(!rel.de){ rel.de=plus(0).slice(0,8)+'01'; rel.ate=plus(0); }
+  fillRelUn(); $('#relDe').value=rel.de; $('#relAte').value=rel.ate;
+  const dados = Object.fromEntries(Object.keys(REL_TIPOS).map(k=>[k, relDados(k)]));
+  $('#relCards').innerHTML = Object.entries(REL_TIPOS).map(([k,t])=>{ const d=dados[k];
+    return `<button type="button" class="rel-card" role="tab" data-rel="${k}" aria-selected="${rel.tipo===k}" style="--k:${t.c}">
+      <span class="rel-top"><span class="mk-ico">${ico(t.i,18)}</span><span class="rel-l">${t.l}</span></span>
+      <span class="rel-v">${brl.format(d.valor)}</span><span class="rel-m">${nf.format(d.rows.length)} ${d.rows.length===1?'item':'itens'} · ${t.d}</span></button>`; }).join('');
+  const t=REL_TIPOS[rel.tipo], {rows,valor}=dados[rel.tipo], cols=REL_COLS[rel.tipo], LIM=500, box=$('#relBox');
+  let nota='';
+  if(rel.tipo==='resgatar' && rel.ate && rel.ate<plus(0)) nota='O período informado já passou: não há o que resgatar nele.';
+  if(rel.tipo==='vencidos') nota=`Produtos vencidos há mais de ${diasVencidos()} dias saem daqui e entram em Perdas (baixa automática).`;
+  if(rel.tipo==='perdas') nota=`Baixa feita pelo Prazo Certo quando o estoque fica vencido há mais de ${diasVencidos()} dias (Configurações). Não altera o estoque do RP Info.`;
+  if(!state.movCarregados && (rel.tipo==='perdas' || rel.tipo==='baixados')){ box.innerHTML='<div class="empty"><h3>Carregando os movimentos…</h3></div>'; return; }
+  if(!rows.length){ box.innerHTML=`<div class="empty"><h3>Nenhum item em ${t.l} no período</h3><p class="muted">${esc(nota||'Ajuste o período ou a unidade.')}</p></div>`; return; }
+  const qtot=rows.reduce((s,r)=>s+(Number(r.q)||0),0), iv=cols.findIndex(c=>c[1]==='valor'), iq=cols.findIndex(c=>c[1]==='q');
+  box.innerHTML = `<div class="rel-head"><div><b>${t.l}</b> · ${nf.format(rows.length)} ${rows.length===1?'item':'itens'} · ${brl.format(valor)} · ${fmtDate(rel.de)} a ${fmtDate(rel.ate)} · ${esc(rel.un?unidadeNome(rel.un):'todas as unidades')}</div>${nota?`<div class="sub">${esc(nota)}</div>`:''}</div>
+    <div class="tbl-scroll"><table class="tbl"><thead><tr>${cols.map(c=>`<th${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>` +
+    rows.slice(0,LIM).map(r=>`<tr style="cursor:default">${cols.map(c=>`<td${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${relCel(r,c)}</td>`).join('')}</tr>`).join('') +
+    `</tbody><tfoot><tr>${cols.map((c,i)=>`<td${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${i===0?'<b>Total</b>':i===iv?`<b>${brl.format(valor)}</b>`:i===iq?`<b>${nf.format(qtot)}</b>`:''}</td>`).join('')}</tr></tfoot></table></div>` +
+    (rows.length>LIM?`<div class="msg" style="padding:12px 16px">Mostrando ${LIM} de ${nf.format(rows.length)}. Use Exportar CSV para ver todos.</div>`:'');
+}
+function exportarRelatorio(){
+  const {rows}=relDados(rel.tipo), cols=REL_COLS[rel.tipo];
+  if(!rows.length){ toast('Nada para exportar neste período.'); return; }
+  const num=v=>String(Math.round((Number(v)||0)*100)/100).replace('.',','), q=s=>`"${String(s==null?'':s).replace(/"/g,'""')}"`;
+  const head=cols.flatMap(c=>c[2]==='prod'?['Código','Produto']:[c[0]]);
+  const linhas=rows.map(r=>cols.flatMap(([,k,t])=>t==='prod'?[q(r.cod),q(r.desc)]:t==='d'?[q(r[k]?fmtDate(r[k]):'')]:t==='n'||t==='brl'?[num(r[k])]:[q(r[k])]).join(';'));
+  const csv='﻿'+[head.map(q).join(';'),...linhas].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`relatorio-${rel.tipo}-${rel.de||'inicio'}-a-${rel.ate||'hoje'}${rel.un?'-loja-'+rel.un:''}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('#relCards').addEventListener('click', e=>{ const b=e.target.closest('[data-rel]'); if(!b) return; rel.tipo=b.dataset.rel; renderRelatorio(); });
+$('#relUn').addEventListener('change', e=>{ rel.un=e.target.value; renderRelatorio(); });
+$('#relDe').addEventListener('change', e=>{ rel.de=e.target.value; renderRelatorio(); });
+$('#relAte').addEventListener('change', e=>{ rel.ate=e.target.value; renderRelatorio(); });
+$('#relMes').addEventListener('click', ()=>{ rel.de=plus(0).slice(0,8)+'01'; rel.ate=plus(0); renderRelatorio(); });
+$('#relCsv').addEventListener('click', exportarRelatorio);
 
 /* ===== Motivos de baixa ===== */
 async function loadMotivos(){ state.motivos = await API.listarMotivos(); renderMotivos(); fillMovMotivo(); }
@@ -3086,11 +3296,12 @@ async function enterApp(){
   Promise.resolve(loadProducts()).then(async ()=>{ if(await carregarMarcacoes()){ renderList(); renderChips(); renderDashboard(); } });
   loadUsers(); loadUnidadesView(); loadFornecedores(); loadMotivos(); loadCeps(); renderTasks(); renderMovimento();
   carregarRebaixes().catch(e=>toast('Não foi possível carregar os rebaixes do servidor: '+e.message));
+  carregarMovimentos().catch(e=>toast('Não foi possível carregar os movimentos do servidor: '+e.message));
   valCarregarCfg();
 }
 function doLogout(){
   valReset();
-  state.user=null; state.perms=[]; state.selected=null; state.detailH=null; state.dashUn='';
+  state.user=null; state.perms=[]; state.selected=null; state.movCarregados=false; state.detailH=null; state.dashUn='';
   workspace.classList.remove('open'); viewProducts.classList.remove('has-detail'); detailPane.innerHTML='';
   $('#scrMain').classList.remove('active'); $('#scrLogin').classList.add('active');
   $('#lp').value=''; $('#lu').focus();
@@ -4823,9 +5034,10 @@ const VAL_TOOLS = {
     const f=(nome,l)=>({faixa:nome, produtos:l.length, valor_venda:Math.round(sumVal(l)*100)/100});
     const top=el.slice().sort((a,b)=>nearest(a)-nearest(b)).slice(0,Math.min(30,Number(limite)||10)).map(p=>({...valResumoProduto(p), loja:p._un}));
     return { lojas:units.map(unidadeNome),
-      perdas:f('vencidos em estoque',b.venc), salvos:f('marcados antes de vencer',el.filter(p=>p.marcado && nearest(p)>=0)),
+      perdas:(l=>({faixa:`baixados automaticamente no mês (vencidos há mais de ${diasVencidos()} dias, sem tratamento)`, produtos:l.length, valor_venda:Math.round(l.reduce((s,m)=>s+valorMov(m),0)*100)/100}))(perdasDoMes(units)),
+      salvos:(l=>({faixa:'itens com rebaixe no mês', produtos:l.length, valor_recuperado:Math.round(l.reduce((s,i)=>s+i.q*i.preco,0)*100)/100}))(salvosDoMes(units)),
       resgatar:f(`vencem em até ${c.d2} dias sem ação`,el.filter(p=>!p.marcado && nearest(p)>=0 && nearest(p)<=c.d2)),
-      faixas:[f('vencidos',b.venc), f(`até ${c.d1} dias`,b.b1), f(`${c.d1+1} a ${c.d2} dias`,b.b2), f(`${c.d2+1} a ${c.d3} dias`,b.b3), f(`acima de ${c.d3} dias`,b.b4)],
+      faixas:[f(`vencidos (até ${diasVencidos()} dias)`,b.venc), f(`até ${c.d1} dias`,b.b1), f(`${c.d1+1} a ${c.d2} dias`,b.b2), f(`${c.d2+1} a ${c.d3} dias`,b.b3), f(`acima de ${c.d3} dias`,b.b4)],
       produtos_que_vencem_primeiro:top };
   },
   listar_auditorias({status}){

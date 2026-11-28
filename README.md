@@ -99,6 +99,21 @@ Cada rebaixe (tela Movimento > Rebaixe, ou pela Val) é gravado em `dados/pc_reb
 - **por unidade** (tela Unidades > editar > "RP Info — envio de rebaixes"): endereço do RP Services, documento PES e código da pendência, com botão **Testar conexão**. Fica em `dados/pc_unidades_erp.json`. Campo em branco usa o padrão. O endereço e o documento/pendência usados ficam gravados em cada rebaixe (aparecem em Detalhes). Usuário e senha da API são os de Configurações, iguais para todas as unidades;
 - padrão: endereço de Configurações (`erp.baseUrl`), documento 8420 e pendência 400, trocáveis em `config.json`: `"prazoCerto": { "rebaixe": { "documento": "8420", "codigoPendencia": "400", "tipoPendencia": "OU", "versao": "v1.4" } }`.
 
+## Perdas automáticas e Relatórios
+
+- **Vencidos: considerar até** (Configurações, padrão 60 dias): produto com estoque vencido há mais dias do que isso é baixado automaticamente como **perda** (vencido sem tratamento). A baixa é só no Prazo Certo: o estoque do RP Info não muda. A chave `unidade|produto|validade` fica gravada, e o produto não volta aos vencidos enquanto a validade for a mesma (estoque residual de quando a loja não controlava validade). Reduzir o número de dias baixa mais produtos; aumentar não traz de volta os já baixados.
+- Os movimentos (baixas, rebaixes, ajustes e perdas automáticas) ficam em `dados/pc_movimentos.json` (`lib/movimentos.ps1`, `GET/POST /api/pc/movimentos`). Antes ficavam só na memória do navegador.
+- Tela inicial: **Perdas** = baixados automaticamente no mês; **Salvos** = itens com rebaixe no mês; **Vencidos** = vencidos dentro do prazo configurado.
+- Aba **Relatórios** (Administrador e Gerente), por unidade e período, com exportação CSV:
+
+| Relatório | O que entra |
+|---|---|
+| Perdas | Baixados automaticamente no período (vencidos sem tratamento) |
+| Vencidos | Venceram no período e continuam em estoque (dentro do prazo configurado) |
+| Salvos | Itens com rebaixe no período: preço anterior, novo preço, desconto e situação no RP Info |
+| Baixados | Itens que só sofreram baixa (tela Movimento) no período |
+| Resgatar | Vencem entre hoje e o fim do período e ainda podem ser rebaixados |
+
 ## Val: assistente de IA
 
 Botão "Pergunte pra Val" no canto da versão web e balão "A Val te avisa" ao entrar (produtos para resgatar, vencidos, auditorias atrasadas, calculados sem IA).
