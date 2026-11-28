@@ -1377,6 +1377,13 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                         <div class="field span2"><label for="cf-valor">Valor das divergências de auditoria</label>
                           <select class="input" id="cf-valor"></select>
                           <div class="msg">Preço usado para valorizar sobras e faltas nos relatórios de auditoria. Defina junto com o cliente. O relatório de divergências usa o preço gravado no dia da aprovação da contagem.</div></div>
+                        <div class="field span2"><label for="cf-vperdas">Valor das perdas e vencidos</label>
+                          <select class="input" id="cf-vperdas"></select>
+                          <div class="msg">Defina conforme a direção da empresa. Vale para os cards Perdas e Resgatar, as faixas de validade da tela inicial e os relatórios Perdas, Vencidos, Baixados e Resgatar. Preço de venda mostra quanto a loja deixou de faturar; custo de compra mostra o dinheiro que saiu do caixa.</div></div>
+                        <div class="field span2"><label for="cf-vsalvos">Valor dos salvos</label>
+                          <select class="input" id="cf-vsalvos"></select>
+                          <div class="msg" id="cf-vsalvos-m"></div>
+                          <div class="msg">Vale para o card Salvos e o relatório Salvos. O relatório continua mostrando preço anterior, novo preço e desconto em colunas separadas. Mudar qualquer uma das duas bases recalcula também os meses anteriores.</div></div>
                       </div>
                     </fieldset>
                     <fieldset class="fset panel-pad" style="background:var(--surface)"><legend>Conexão com o RP Info</legend>
@@ -1714,6 +1721,18 @@ const ORIGENS_VALIDADE = {
 /* Valor unitário usado nas divergências de auditoria (sobras e faltas): definido com cada cliente. */
 const VALOR_DIVERGENCIA = { precoCompra:'Preço de compra', custoCompra:'Custo de compra', preco:'Preço de venda' };
 const baseDivergencia = () => VALOR_DIVERGENCIA[state.config.valorDivergencia] ? state.config.valorDivergencia : 'preco';
+/* Valor das perdas e do estoque em risco (vencidos, resgatar, baixados, cards da tela inicial): definido pela direção
+   da empresa em Configurações. O movimento grava os três preços, então mudar a base recalcula também o histórico. */
+const VALOR_PERDAS = { preco:'Preço de venda', custoCompra:'Custo de compra', precoCompra:'Preço de compra' };
+const basePerdas = () => VALOR_PERDAS[state.config.valorPerdas] ? state.config.valorPerdas : 'preco';
+/* Valor dos salvos (itens com rebaixe). curto = título da coluna e do card. */
+const VALOR_SALVOS = {
+  novo:     {nome:'Valor recuperado: quantidade × novo preço',               curto:'Valor recuperado',   desc:'Quanto a loja ainda vai faturar com os itens rebaixados.'},
+  anterior: {nome:'Valor original: quantidade × preço anterior',             curto:'Valor original',     desc:'Valor de venda que estava em risco antes do rebaixe.'},
+  desconto: {nome:'Desconto concedido: quantidade × (anterior − novo)',      curto:'Desconto concedido', desc:'Quanto a loja abriu mão para não perder o produto.'},
+  custo:    {nome:'Custo protegido: quantidade × custo de compra',           curto:'Custo protegido',    desc:'Custo que viraria perda se o produto vencesse sem rebaixe.'}
+};
+const baseSalvos = () => VALOR_SALVOS[state.config.valorSalvos] ? state.config.valorSalvos : 'novo';
 function calcValidade(p){
   const o = state.config.origemValidade || 'ambos';
   const rec = p.fontes.rec, c = o!=='erp' ? p.contagem : null;
@@ -1798,7 +1817,7 @@ const API = {
      com status "erro" para reenviar depois. */
   async rebaixarProdutos(itens, mot){
     const {dados} = await ERP.post('/api/pc/rebaixes', {unidade:state.filial, motivo:mot.nome, usuario:state.user?state.user.usuario:'',
-      itens:itens.map(({p,q,v,val})=>({cod:p.cod, desc:p.desc, un:p.un, q, preco:v, precoAnt:p.preco, validade:val}))});
+      itens:itens.map(({p,q,v,val})=>({cod:p.cod, desc:p.desc, un:p.un, q, preco:v, precoAnt:p.preco, custo:p.custoCompra, validade:val}))});
     rebaixesUpsert(dados.rebaixe);
     return dados.rebaixe;
   },
@@ -1969,7 +1988,7 @@ async function carregarConfigServidor(){
     if(!c) return;
     state.config.api = {url:c.url||'', user:c.usuario||'', pass:'', temSenha:!!c.temSenha};
     const p = c.preferencias;
-    if(p){ ['d1','d2','d3','sync','diasVencidos'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; }
+    if(p){ ['d1','d2','d3','sync','diasVencidos'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; if(VALOR_PERDAS[p.valorPerdas]) state.config.valorPerdas=p.valorPerdas; if(VALOR_SALVOS[p.valorSalvos]) state.config.valorSalvos=p.valorSalvos; }
   }catch(_){ /* mantém os padrões */ }
 }
 
@@ -1999,7 +2018,7 @@ document.addEventListener('click', e=>{
 });
 
 /* ===== Dashboard ===== */
-const sumVal = list => list.reduce((s,p)=>s + p.est*p.preco, 0);
+const sumVal = list => list.reduce((s,p)=>s + valorEst(p), 0);
 /* Visão por unidade: cada loja usa os próprios produtos e validades importados do RP Info. */
 const addDaysISO = (v,n)=>{ const d=parseISO(v); d.setDate(d.getDate()+n); return iso(d); };
 const accessUnits = u => { const a=(u&&u.unidadesAcesso&&u.unidadesAcesso.length)?u.unidadesAcesso:[u?u.unidade:'']; return state.unidades.map(x=>x.cod).filter(c=>a.includes(c)); };
@@ -2069,7 +2088,7 @@ function renderDashboard(){
   const perdas = perdasDoMes(dashUnits()), salvos = salvosDoMes(dashUnits());
   /* Tendência: 3 meses fechados + mês atual (perdas e salvos) */
   const h=histDash(), ms=[h.m3,h.m2,h.m1], avg=f=>ms.reduce((t,m)=>t+m[f],0)/3;
-  const vP=perdas.reduce((s,m)=>s+valorMov(m),0), vS=salvos.reduce((s,i)=>s+i.q*i.preco,0), vR=sumVal(resgatar);
+  const vP=perdas.reduce((s,m)=>s+valorMov(m),0), vS=salvos.reduce((s,i)=>s+valorSalvo(i),0), vR=sumVal(resgatar);
   const comEst=views.filter(p=>p.est>0), ctrl=comEst.filter(p=>p.controle!=='Nenhum');
   const pctCtrl=comEst.length?Math.round(ctrl.length/comEst.length*100):0, pctResg=janela.length?Math.round(resgatar.length/janela.length*100):0;
   const qtd = n => `${nf.format(n)} ${n===1?'produto':'produtos'}`;
@@ -2145,15 +2164,15 @@ function openBucketList(k){
   const ordenada=lista0.slice().sort((a,b)=>nearest(a)-nearest(b) || a.desc.localeCompare(b.desc,'pt-BR') || a._un.localeCompare(b._un));
   const lista=ordenada.slice(0,LIST_LIM);
   const loja=p=>{ const x=state.unidades.find(y=>y.cod===p._un); return x?`${x.cod} — ${x.nome}`:p._un; };
-  const total=ordenada.reduce((a,p)=>a+p.est*p.preco,0);
+  const total=ordenada.reduce((a,p)=>a+valorEst(p),0);
   const corte = ordenada.length>LIST_LIM ? ` Mostrando os ${LIST_LIM} mais próximos do vencimento.` : '';
   let body;
   if(!lista.length) body='<div class="empty"><h3>Nenhum produto nesta faixa</h3></div>';
   else if(state.compact) body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'} · ${brl.format(total)}.${corte}</p><div>`+lista.map(p=>`<div class="top-card" role="button" tabindex="0" data-top="${p.cod}|${p._un}" aria-label="Ver dados de ${esc(p.desc)}">
       <div class="r"><span class="pname">${esc(p.desc)}</span>${stChip(nearest(p))}</div>
-      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un} · ${brl.format(p.est*p.preco)}`}</div></div>`).join('')+'</div>';
+      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un} · ${brl.format(valorEst(p))}`}</div></div>`).join('')+'</div>';
   else body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'} · valor em estoque ${brl.format(total)} (venda). Clique num produto para ver os dados.${corte}</p><div class="tbl-scroll"><table class="tbl top-tbl"><thead><tr><th>Produto</th>${multi?'<th>Unidade</th>':''}<th>Departamento</th><th>Menor validade</th><th>Situação</th><th class="num">Estoque</th><th class="num">Valor (venda)</th></tr></thead><tbody>`+
-    lista.map(p=>`<tr data-top="${p.cod}|${p._un}" tabindex="0" role="button" aria-label="Ver dados de ${esc(p.desc)}"><td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod}</div></td>${multi?`<td>${esc(loja(p))}</td>`:''}<td>${esc(p.departamento)}</td><td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td><td class="num">${brl.format(p.est*p.preco)}</td></tr>`).join('')+'</tbody></table></div>';
+    lista.map(p=>`<tr data-top="${p.cod}|${p._un}" tabindex="0" role="button" aria-label="Ver dados de ${esc(p.desc)}"><td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod}</div></td>${multi?`<td>${esc(loja(p))}</td>`:''}<td>${esc(p.departamento)}</td><td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td><td class="num">${brl.format(valorEst(p))}</td></tr>`).join('')+'</tbody></table></div>';
   state.bkBack=null;
   openPanel(esc(titulo), body, {xl:true});
   const bd=$('.modal-body',$('#overlay'));
@@ -2208,13 +2227,13 @@ function renderTop20(views){
   if(state.compact){
     box.innerHTML = list.map((p,i)=>`<div class="top-card" role="button" tabindex="0" data-top="${p.cod}|${p._un}" aria-label="Ver dados de ${esc(p.desc)}">
       <div class="r"><span class="pname">${i+1}. ${esc(p.desc)}</span>${stChip(nearest(p))}</div>
-      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un} · ${brl.format(p.est*p.preco)}`}</div></div>`).join('');
+      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un} · ${brl.format(valorEst(p))}`}</div></div>`).join('');
     return;
   }
   box.innerHTML = `<div class="tbl-scroll"><table class="tbl top-tbl"><thead><tr><th>#</th><th>Produto</th>${multi?'<th>Unidade</th>':''}<th>Departamento</th><th>Menor validade</th><th>Situação</th><th class="num">Estoque</th><th class="num">Valor (venda)</th></tr></thead><tbody>` +
     list.map((p,i)=>`<tr data-top="${p.cod}|${p._un}" tabindex="0" role="button" aria-label="Ver dados de ${esc(p.desc)}">
       <td class="top-rank">${i+1}</td><td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod}</div></td>${multi?`<td>${esc(loja(p))}</td>`:''}<td>${esc(p.departamento)}</td>
-      <td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td><td class="num">${brl.format(p.est*p.preco)}</td></tr>`).join('') + `</tbody></table></div>`;
+      <td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td><td class="num">${brl.format(valorEst(p))}</td></tr>`).join('') + `</tbody></table></div>`;
 }
 $('#topBox').addEventListener('click', e=>{ const r=e.target.closest('[data-top]'); if(r){ const [c,u]=r.dataset.top.split('|'); openProdutoResumo(c,u); } });
 $('#topBox').addEventListener('keydown', e=>{ if(e.key!=='Enter' && e.key!==' ') return; const r=e.target.closest('[data-top]'); if(r){ e.preventDefault(); const [c,u]=r.dataset.top.split('|'); openProdutoResumo(c,u); } });
@@ -2304,7 +2323,7 @@ function histDash(){
 function renderCharts(perdasHoje, salvosHoje){
   const units=dashUnits(), h=histDash(), cur=mesOff(0), prev=mesOff(1);
   const mov = key => { const r={entradas:0,saidas:0,perdas:0,ajustes:0};
-    state.movimentos.filter(m=>m.data.startsWith(key) && units.includes(m.unidade)).forEach(m=>{ const p=byCod(m.prodCod), v=Math.abs(m.qtd)*(p?p.preco:0);
+    state.movimentos.filter(m=>m.data.startsWith(key) && units.includes(m.unidade)).forEach(m=>{ const v=valorMov(m);
       if(m.tipo==='Entrada') r.entradas+=v; else if(m.tipo==='Saída') r.saidas+=v; else if(m.tipo==='Perda') r.perdas+=v; else if(m.tipo==='Ajuste') r.ajustes+=v; }); return r; };
   const mc=mov(cur.key), mp=mov(prev.key);
   const A={entradas:h.m0.entradas+mc.entradas, saidas:h.m0.saidas+mc.saidas, perdas:h.m0.perdas+mc.perdas, ajustes:h.m0.ajustes+mc.ajustes};
@@ -2361,7 +2380,16 @@ function atualizarPerdasSet(){ perdasSet = new Set(state.movimentos.filter(m=>m.
 const perdaAutoBaixada = (p,un) => perdasSet.size>0 && nearest(p)<0 && perdasSet.has(perdaChave(un||p._un||state.filial, p.cod, nearestDate(p)));
 /* Só há o que vencer quando há estoque: estoque zerado ou negativo (comum no ERP) fica fora dos alertas. */
 const emAlerta = p => p.controle!=='Nenhum' && p.est>0 && !perdaAutoBaixada(p);
-const valorMov = m => Math.abs(Number(m.qtd)||0) * (Number(m.preco)||0);
+/* Preço unitário na base configurada. Movimento antigo sem custo gravado usa o custo atual do produto. */
+const precoBase = p => Number(p && p[basePerdas()])||0;
+const valorEst = p => (Number(p.est)||0) * precoBase(p);
+const precoMov = m => { const k=basePerdas(); if(m[k]!=null) return Number(m[k])||0;
+  const p=listaDaUnidade(m.unidade).find(x=>x.cod===m.prodCod) || byCod(m.prodCod); return p ? Number(p[k])||0 : 0; };
+const valorMov = m => Math.abs(Number(m.qtd)||0) * precoMov(m);
+const custoItem = i => { if(i.custo!=null) return Number(i.custo)||0;
+  const un=i.rebaixe&&i.rebaixe.unidade, p=(un&&listaDaUnidade(un).find(x=>x.cod===i.cod)) || byCod(i.cod); return p ? Number(p.custoCompra)||0 : 0; };
+const valorSalvo = i => { const q=Number(i.q)||0, b=baseSalvos();
+  return b==='anterior' ? q*(Number(i.precoAnt)||0) : b==='desconto' ? q*((Number(i.precoAnt)||0)-(Number(i.preco)||0)) : b==='custo' ? q*custoItem(i) : q*(Number(i.preco)||0); };
 const naData = (d,de,ate) => (!de || d>=de) && (!ate || d<=ate);
 const perdasNoPeriodo = (units,de,ate) => state.movimentos.filter(m=>m.auto && m.tipo==='Perda' && units.includes(m.unidade) && naData(m.data,de,ate));
 /* Itens rebaixados no período (um por produto de cada rebaixe), com os dados do rebaixe. */
@@ -2839,6 +2867,9 @@ function renderConfig(){
   $('#cf-origem').innerHTML = Object.entries(ORIGENS_VALIDADE).map(([k,o])=>`<option value="${k}"${k===ori?' selected':''}>${esc(o.nome)}</option>`).join('');
   $('#cf-origem-m').textContent = ORIGENS_VALIDADE[ori].desc;
   $('#cf-valor').innerHTML = Object.entries(VALOR_DIVERGENCIA).map(([k,n])=>`<option value="${k}"${k===baseDivergencia()?' selected':''}>${n}</option>`).join('');
+  $('#cf-vperdas').innerHTML = Object.entries(VALOR_PERDAS).map(([k,n])=>`<option value="${k}"${k===basePerdas()?' selected':''}>${n}</option>`).join('');
+  $('#cf-vsalvos').innerHTML = Object.entries(VALOR_SALVOS).map(([k,o])=>`<option value="${k}"${k===baseSalvos()?' selected':''}>${esc(o.nome)}</option>`).join('');
+  $('#cf-vsalvos-m').textContent = VALOR_SALVOS[baseSalvos()].desc;
   ['cf-d1','cf-d2','cf-d3','cf-dv'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#e-'+i).textContent=''; });
   const a=c.api||{url:'',user:'',pass:'',temSenha:false};
   $('#cf-api-url').value=a.url; $('#cf-api-user').value=a.user; $('#cf-api-pass').value='';
@@ -2869,6 +2900,7 @@ function lerApi(){
   return ok ? {url,user,pass} : null;
 }
 $('#cf-origem').addEventListener('change', e=>{ $('#cf-origem-m').textContent = ORIGENS_VALIDADE[e.target.value].desc; });
+$('#cf-vsalvos').addEventListener('change', e=>{ $('#cf-vsalvos-m').textContent = VALOR_SALVOS[e.target.value].desc; });
 $('#cf-api-show').addEventListener('change', e=>{ $('#cf-api-pass').type = e.target.checked ? 'text' : 'password'; });
 ['cf-api-url','cf-api-user','cf-api-pass'].forEach(i=>$('#'+i).addEventListener('input', ()=>setApiStatus('idle','')));
 $('#cf-api-test').addEventListener('click', async ()=>{
@@ -2894,7 +2926,7 @@ $('#cfgForm').addEventListener('submit', async e=>{
   if(!Number.isInteger(raio)||raio<1||raio>200){ $('#cf-ia-raio').classList.add('invalid'); $('#e-cf-ia-raio').textContent='Informe um raio entre 1 e 200 km.'; ok=false; }
   if(!ok) return;
   if(dv<diasVencidos() && !(await confirmDialog(`Reduzir para ${dv} dias?`, `Os produtos com estoque vencidos há mais de ${dv} dias serão baixados automaticamente como perda e não voltarão aos vencidos com a mesma validade.`, {danger:true}))) return;
-  const preferencias = { d1, d2, d3, diasVencidos:dv, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev) };
+  const preferencias = { d1, d2, d3, diasVencidos:dv, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, valorPerdas:$('#cf-vperdas').value, valorSalvos:$('#cf-vsalvos').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev) };
   const origemMudou = preferencias.origemValidade !== (state.config.origemValidade||'ambos');
   const b=$('#cfSave'); b.disabled=true; b.textContent='Salvando…';
   try{
@@ -2918,7 +2950,7 @@ let movFila=[], movFilaT=null;
 function addMov(prodCod, tipo, qtd, estoque, origem, motivo, unidade, extra){
   const p=listaDaUnidade(unidade||state.filial).find(x=>x.cod===prodCod) || byCod(prodCod);
   const m={id:'n'+(nextMovId++), data:plus(0), hora:nowHM(), prodCod, unidade:unidade||state.filial, tipo, qtd, estoque, origem, motivo:motivo||'',
-    usuario:state.user?state.user.usuario:'admin', desc:p?p.desc:'', un:p?p.un:'', preco:p?p.preco:0, ...(extra||{})};
+    usuario:state.user?state.user.usuario:'admin', desc:p?p.desc:'', un:p?p.un:'', preco:p?p.preco:0, custoCompra:p?p.custoCompra:0, precoCompra:p?p.precoCompra:0, ...(extra||{})};
   db.movimentos.unshift(m);
   state.movimentos = db.movimentos; renderMovimento();
   movFila.push(m); clearTimeout(movFilaT); movFilaT=setTimeout(enviarMovimentos,0);
@@ -2947,7 +2979,7 @@ async function processarPerdasAuto(){
     if(p.controle==='Nenhum' || !(p.est>0)) return;
     const d=nearest(p); if(!(d < -lim)) return;
     const val=nearestDate(p), ch=perdaChave(un,p.cod,val); if(perdasSet.has(ch)) return;
-    cand.push({unidade:un, prodCod:p.cod, desc:p.desc, un:p.un, tipo:'Perda', qtd:-p.est, estoque:p.est, preco:p.preco,
+    cand.push({unidade:un, prodCod:p.cod, desc:p.desc, un:p.un, tipo:'Perda', qtd:-p.est, estoque:p.est, preco:p.preco, custoCompra:p.custoCompra, precoCompra:p.precoCompra,
       origem:`Baixa automática — vencido há ${-d} dias (validade ${fmtDate(val)})`, motivo:'Vencido sem tratamento',
       usuario:'automatico', auto:true, chave:ch, validade:val, diasVencido:-d});
   }));
@@ -3065,7 +3097,7 @@ function renderMovimento(){
   renderRebaixesErp();
   const box=$('#movBox'), q=norm(state.movQ.trim());
   { const mes=plus(0).slice(0,7), r={};
-    state.movimentos.filter(m=>m.data.startsWith(mes)).forEach(m=>{ const p=byCod(m.prodCod), t=r[m.tipo]||(r[m.tipo]={n:0,v:0}); t.n++; t.v+=Math.abs(m.qtd)*(p?p.preco:0); });
+    state.movimentos.filter(m=>m.data.startsWith(mes)).forEach(m=>{ const t=r[m.tipo]||(r[m.tipo]={n:0,v:0}); t.n++; t.v+=valorMov(m); });
     const k=(tipo,i,c)=>{ const t=r[tipo]||{n:0,v:0}; return {i,c,l:tipo==='Perda'?'Perdas (baixas)':tipo+'s',v:brl.format(t.v),m:`${t.n} ${t.n===1?'lançamento':'lançamentos'} no mês`}; };
     miniKpis('#movKpis',[k('Entrada','load','var(--green)'),k('Saída','exchange','var(--brand-btn)'),k('Perda','trash','var(--red)'),k('Ajuste','refresh','var(--tag)')]); }
   const temFiltro = !!(q || state.movTipo || state.movMotivo || state.movDe || state.movAte);
@@ -3118,33 +3150,35 @@ function abrirRelatorio(tipo, de, ate){ rel.tipo=tipo; rel.de=de; rel.ate=ate; s
 const relUnits = () => rel.un ? [rel.un] : accessUnits(state.user);
 const ontem = () => plus(-1);
 /* Colunas: [título, campo, tipo] — d data, t texto, n número, brl moeda, prod produto (descrição + código) */
+/* @base = preço na base de perdas (Configurações); @salvo = valor na base de salvos. */
+const colTitulo = c => c[0]==='@base' ? VALOR_PERDAS[basePerdas()] : c[0]==='@salvo' ? VALOR_SALVOS[baseSalvos()].curto : c[0];
 const REL_COLS = {
-  perdas:   [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Dias vencido','dias','n'],['Preço de venda','preco','brl'],['Valor da perda','valor','brl']],
-  vencidos: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias vencido','dias','n'],['Estoque','q','n'],['Preço de venda','preco','brl'],['Valor em estoque','valor','brl']],
-  salvos:   [['Data','data','d'],['Rebaixe','rb','t'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Preço anterior','precoAnt','brl'],['Novo preço','preco','brl'],['Desconto','desconto','brl'],['Valor recuperado','valor','brl'],['RP Info','erp','t']],
-  baixados: [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Tipo','tipoMov','t'],['Motivo','motivo','t'],['Qtde','q','n'],['Preço de venda','preco','brl'],['Valor','valor','brl'],['Usuário','usuario','t']],
-  resgatar: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias para vencer','dias','n'],['Estoque','q','n'],['Preço de venda','preco','brl'],['Valor em estoque','valor','brl'],['Ação','acao','t']]
+  perdas:   [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Dias vencido','dias','n'],['@base','preco','brl'],['Valor da perda','valor','brl']],
+  vencidos: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias vencido','dias','n'],['Estoque','q','n'],['@base','preco','brl'],['Valor em estoque','valor','brl']],
+  salvos:   [['Data','data','d'],['Rebaixe','rb','t'],['Loja','loja','t'],['Produto','prod','prod'],['Qtde','q','n'],['Validade','validade','d'],['Preço anterior','precoAnt','brl'],['Novo preço','preco','brl'],['Desconto','desconto','brl'],['@salvo','valor','brl'],['RP Info','erp','t']],
+  baixados: [['Data','data','d'],['Loja','loja','t'],['Produto','prod','prod'],['Tipo','tipoMov','t'],['Motivo','motivo','t'],['Qtde','q','n'],['@base','preco','brl'],['Valor','valor','brl'],['Usuário','usuario','t']],
+  resgatar: [['Loja','loja','t'],['Produto','prod','prod'],['Validade','validade','d'],['Dias para vencer','dias','n'],['Estoque','q','n'],['@base','preco','brl'],['Valor em estoque','valor','brl'],['Ação','acao','t']]
 };
 function relDados(tipo){
   const units=relUnits(), de=rel.de, ate=rel.ate, hoje=plus(0);
   const views=()=>units.flatMap(un=>listaDaUnidade(un).map(p=>unitView(p,un)));
   const base=(un,cod,desc,uni)=>({loja:unidadeNome(un), cod, desc, uni});
   let rows=[];
-  if(tipo==='perdas') rows = perdasNoPeriodo(units,de,ate).map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, q:Math.abs(m.qtd), validade:m.validade, dias:m.diasVencido, preco:m.preco, valor:valorMov(m)}));
+  if(tipo==='perdas') rows = perdasNoPeriodo(units,de,ate).map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, q:Math.abs(m.qtd), validade:m.validade, dias:m.diasVencido, preco:precoMov(m), valor:valorMov(m)}));
   else if(tipo==='salvos') rows = salvosNoPeriodo(units,de,ate).map(i=>({...base(i.rebaixe.unidade,i.cod,i.desc,i.un), data:String(i.rebaixe.criadoEm).slice(0,10), rb:`nº ${i.rebaixe.id}`, q:i.q, validade:i.validade,
-      precoAnt:i.precoAnt, preco:i.preco, desconto:i.q*(i.precoAnt-i.preco), valor:i.q*i.preco, erp:(RB_STATUS[i.rebaixe.status]||RB_STATUS.erro)[1]}));
+      precoAnt:i.precoAnt, preco:i.preco, desconto:i.q*(i.precoAnt-i.preco), valor:valorSalvo(i), erp:(RB_STATUS[i.rebaixe.status]||RB_STATUS.erro)[1]}));
   else if(tipo==='baixados') rows = state.movimentos.filter(m=>!m.auto && String(m.origem||'').startsWith('Baixa') && units.includes(m.unidade) && naData(m.data,de,ate))
-      .map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, tipoMov:m.tipo, motivo:m.motivo, q:Math.abs(m.qtd), preco:m.preco, valor:valorMov(m), usuario:usuarioNome(m.usuario)}));
+      .map(m=>({...base(m.unidade,m.prodCod,m.desc,m.un), data:m.data, tipoMov:m.tipo, motivo:m.motivo, q:Math.abs(m.qtd), preco:precoMov(m), valor:valorMov(m), usuario:usuarioNome(m.usuario)}));
   else if(tipo==='vencidos'){
     const fim = ate && ate<ontem() ? ate : ontem();
     rows = views().filter(p=>emAlerta(p) && nearest(p)<0 && naData(nearestDate(p),de,fim))
-      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:-nearest(p), q:p.est, preco:p.preco, valor:p.est*p.preco}));
+      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:-nearest(p), q:p.est, preco:precoBase(p), valor:valorEst(p)}));
   }
   else if(tipo==='resgatar'){
     const ini = de && de>hoje ? de : hoje;
     const rebaixados = new Set(salvosNoPeriodo(units,de,ate).map(i=>i.rebaixe.unidade+'|'+i.cod));
     rows = views().filter(p=>emAlerta(p) && nearest(p)>=0 && naData(nearestDate(p),ini,ate))
-      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:nearest(p), q:p.est, preco:p.preco, valor:p.est*p.preco,
+      .map(p=>({...base(p._un,p.cod,p.desc,p.un), validade:nearestDate(p), dias:nearest(p), q:p.est, preco:precoBase(p), valor:valorEst(p),
         acao: rebaixados.has(p._un+'|'+p.cod) ? 'Rebaixado' : p.marcado ? 'Marcado' : 'Sem ação'}));
   }
   const datado = rows.length && rows[0].data!=null;
@@ -3180,11 +3214,13 @@ function renderRelatorio(){
   if(rel.tipo==='resgatar' && rel.ate && rel.ate<plus(0)) nota='O período informado já passou: não há o que resgatar nele.';
   if(rel.tipo==='vencidos') nota=`Produtos vencidos há mais de ${diasVencidos()} dias saem daqui e entram em Perdas (baixa automática).`;
   if(rel.tipo==='perdas') nota=`Baixa feita pelo Prazo Certo quando o estoque fica vencido há mais de ${diasVencidos()} dias (Configurações). Não altera o estoque do RP Info.`;
+  const baseTxt = rel.tipo==='salvos' ? `Valor: ${VALOR_SALVOS[baseSalvos()].nome.toLowerCase()}` : `Valores pelo ${VALOR_PERDAS[basePerdas()].toLowerCase()}`;
+  nota = `${baseTxt} (Configurações).` + (nota ? ' '+nota : '');
   if(!state.movCarregados && (rel.tipo==='perdas' || rel.tipo==='baixados')){ box.innerHTML='<div class="empty"><h3>Carregando os movimentos…</h3></div>'; return; }
-  if(!rows.length){ box.innerHTML=`<div class="empty"><h3>Nenhum item em ${t.l} no período</h3><p class="muted">${esc(nota||'Ajuste o período ou a unidade.')}</p></div>`; return; }
+  if(!rows.length){ box.innerHTML=`<div class="empty"><h3>Nenhum item em ${t.l} no período</h3><p class="muted">${esc(nota+' Ajuste o período ou a unidade.')}</p></div>`; return; }
   const qtot=rows.reduce((s,r)=>s+(Number(r.q)||0),0), iv=cols.findIndex(c=>c[1]==='valor'), iq=cols.findIndex(c=>c[1]==='q');
   box.innerHTML = `<div class="rel-head"><div><b>${t.l}</b> · ${nf.format(rows.length)} ${rows.length===1?'item':'itens'} · ${brl.format(valor)} · ${fmtDate(rel.de)} a ${fmtDate(rel.ate)} · ${esc(rel.un?unidadeNome(rel.un):'todas as unidades')}</div>${nota?`<div class="sub">${esc(nota)}</div>`:''}</div>
-    <div class="tbl-scroll"><table class="tbl"><thead><tr>${cols.map(c=>`<th${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>` +
+    <div class="tbl-scroll"><table class="tbl"><thead><tr>${cols.map(c=>`<th${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${colTitulo(c)}</th>`).join('')}</tr></thead><tbody>` +
     rows.slice(0,LIM).map(r=>`<tr style="cursor:default">${cols.map(c=>`<td${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${relCel(r,c)}</td>`).join('')}</tr>`).join('') +
     `</tbody><tfoot><tr>${cols.map((c,i)=>`<td${c[2]==='n'||c[2]==='brl'?' class="num"':''}>${i===0?'<b>Total</b>':i===iv?`<b>${brl.format(valor)}</b>`:i===iq?`<b>${nf.format(qtot)}</b>`:''}</td>`).join('')}</tr></tfoot></table></div>` +
     (rows.length>LIM?`<div class="msg" style="padding:12px 16px">Mostrando ${LIM} de ${nf.format(rows.length)}. Use Exportar CSV para ver todos.</div>`:'');
@@ -3193,7 +3229,7 @@ function exportarRelatorio(){
   const {rows}=relDados(rel.tipo), cols=REL_COLS[rel.tipo];
   if(!rows.length){ toast('Nada para exportar neste período.'); return; }
   const num=v=>String(Math.round((Number(v)||0)*100)/100).replace('.',','), q=s=>`"${String(s==null?'':s).replace(/"/g,'""')}"`;
-  const head=cols.flatMap(c=>c[2]==='prod'?['Código','Produto']:[c[0]]);
+  const head=cols.flatMap(c=>c[2]==='prod'?['Código','Produto']:[colTitulo(c)]);
   const linhas=rows.map(r=>cols.flatMap(([,k,t])=>t==='prod'?[q(r.cod),q(r.desc)]:t==='d'?[q(r[k]?fmtDate(r[k]):'')]:t==='n'||t==='brl'?[num(r[k])]:[q(r[k])]).join(';'));
   const csv='﻿'+[head.map(q).join(';'),...linhas].join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -5031,11 +5067,11 @@ const VAL_TOOLS = {
   resumo_validades({loja, limite}){
     const units = String(loja||'').trim().toLowerCase()==='todas' ? accessUnits(state.user) : [valLoja(loja)];
     const views=units.flatMap(un=>listaDaUnidade(un).map(p=>unitView(p,un))), c=state.config, b=dashBuckets(views), el=views.filter(emAlerta);
-    const f=(nome,l)=>({faixa:nome, produtos:l.length, valor_venda:Math.round(sumVal(l)*100)/100});
+    const f=(nome,l)=>({faixa:nome, produtos:l.length, valor:Math.round(sumVal(l)*100)/100, base_do_valor:VALOR_PERDAS[basePerdas()]});
     const top=el.slice().sort((a,b)=>nearest(a)-nearest(b)).slice(0,Math.min(30,Number(limite)||10)).map(p=>({...valResumoProduto(p), loja:p._un}));
     return { lojas:units.map(unidadeNome),
-      perdas:(l=>({faixa:`baixados automaticamente no mês (vencidos há mais de ${diasVencidos()} dias, sem tratamento)`, produtos:l.length, valor_venda:Math.round(l.reduce((s,m)=>s+valorMov(m),0)*100)/100}))(perdasDoMes(units)),
-      salvos:(l=>({faixa:'itens com rebaixe no mês', produtos:l.length, valor_recuperado:Math.round(l.reduce((s,i)=>s+i.q*i.preco,0)*100)/100}))(salvosDoMes(units)),
+      perdas:(l=>({faixa:`baixados automaticamente no mês (vencidos há mais de ${diasVencidos()} dias, sem tratamento)`, produtos:l.length, valor:Math.round(l.reduce((s,m)=>s+valorMov(m),0)*100)/100, base_do_valor:VALOR_PERDAS[basePerdas()]}))(perdasDoMes(units)),
+      salvos:(l=>({faixa:'itens com rebaixe no mês', produtos:l.length, valor:Math.round(l.reduce((s,i)=>s+valorSalvo(i),0)*100)/100, base_do_valor:VALOR_SALVOS[baseSalvos()].nome}))(salvosDoMes(units)),
       resgatar:f(`vencem em até ${c.d2} dias sem ação`,el.filter(p=>!p.marcado && nearest(p)>=0 && nearest(p)<=c.d2)),
       faixas:[f(`vencidos (até ${diasVencidos()} dias)`,b.venc), f(`até ${c.d1} dias`,b.b1), f(`${c.d1+1} a ${c.d2} dias`,b.b2), f(`${c.d2+1} a ${c.d3} dias`,b.b3), f(`acima de ${c.d3} dias`,b.b4)],
       produtos_que_vencem_primeiro:top };

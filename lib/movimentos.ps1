@@ -3,7 +3,7 @@
 #
 #   GET  /api/pc/movimentos            { movimentos: [...] } (mais recentes primeiro)
 #   POST /api/pc/movimentos            { movimentos: [{ unidade, prodCod, desc, un, tipo, qtd, estoque, preco, origem, motivo,
-#                                        usuario, auto, chave, validade, diasVencido }] } -> { movimentos: [gravados] }
+#                                        custoCompra, precoCompra, usuario, auto, chave, validade, diasVencido }] } -> { movimentos: [gravados] }
 #
 # Perda automatica (auto = true): produto com estoque vencido ha mais dias do que o configurado ("Vencidos: considerar ate").
 # A chave "unidade|produto|validade" impede gravar de novo a mesma perda: depois de baixado, o produto nao volta aos vencidos
@@ -46,6 +46,7 @@ function Invoke-RotaMovimentos($Ctx, [string]$Caminho, [string]$Metodo) {
                 id = [int]$doc.seq; data = $agora.ToString('yyyy-MM-dd'); hora = $agora.ToString('HH:mm')
                 unidade = $un; prodCod = $cod; desc = [string]$i['desc']; un = [string]$i['un']; tipo = $tipo
                 qtd = [double]$i['qtd']; estoque = [double]$i['estoque']; preco = [double]$i['preco']
+                custoCompra = [double]$i['custoCompra']; precoCompra = [double]$i['precoCompra']
                 origem = [string]$i['origem']; motivo = [string]$i['motivo']; usuario = [string]$i['usuario']
                 auto = [bool]$i['auto']; chave = $chave; validade = [string]$i['validade']; diasVencido = [int]$i['diasVencido']
                 rebaixeId = [int]$i['rebaixeId']

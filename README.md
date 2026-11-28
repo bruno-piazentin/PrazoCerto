@@ -114,6 +114,15 @@ Cada rebaixe (tela Movimento > Rebaixe, ou pela Val) é gravado em `dados/pc_reb
 | Baixados | Itens que só sofreram baixa (tela Movimento) no período |
 | Resgatar | Vencem entre hoje e o fim do período e ainda podem ser rebaixados |
 
+### Base de valor (definida pela direção da empresa)
+
+Em Configurações > Faixas de validade:
+
+- **Valor das perdas e vencidos**: preço de venda (padrão), custo de compra ou preço de compra. Vale para os cards Perdas e Resgatar, as faixas de validade da tela inicial, os gráficos de movimento e os relatórios Perdas, Vencidos, Baixados e Resgatar.
+- **Valor dos salvos**: valor recuperado (qtde × novo preço, padrão), valor original (qtde × preço anterior), desconto concedido (qtde × diferença) ou custo protegido (qtde × custo de compra). Vale para o card e o relatório Salvos.
+
+Cada movimento grava preço de venda, custo e preço de compra, e cada item de rebaixe grava o custo. Por isso, mudar a base recalcula também os meses anteriores. Registros gravados antes disso usam o custo atual do produto. As preferências ficam em `preferencias.valorPerdas` e `preferencias.valorSalvos`.
+
 ## Val: assistente de IA
 
 Botão "Pergunte pra Val" no canto da versão web e balão "A Val te avisa" ao entrar (produtos para resgatar, vencidos, auditorias atrasadas, calculados sem IA).

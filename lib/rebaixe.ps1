@@ -8,7 +8,7 @@
 # Usuario e senha da API sao os mesmos para todas as unidades.
 #
 #   GET  /api/pc/rebaixes              lista dos rebaixes (mais recentes primeiro)
-#   POST /api/pc/rebaixes              { unidade, motivo, usuario, itens: [{ cod, desc, un, q, preco, precoAnt, validade }] }
+#   POST /api/pc/rebaixes              { unidade, motivo, usuario, itens: [{ cod, desc, un, q, preco, precoAnt, custo, validade }] }
 #                                      grava e envia; devolve { rebaixe } com o status do envio
 #   POST /api/pc/rebaixes/reenviar     { id } tenta de novo um rebaixe que nao entrou no ERP
 #   GET  /api/pc/rebaixes/{id}/erp     o que o ERP gravou para o rebaixe
@@ -246,7 +246,7 @@ function Invoke-RotaRebaixe($Ctx, [string]$Caminho, [string]$Metodo) {
             if ($e) { return Send-Json $Ctx 400 @{ erro = $e } }
             [void]$limpos.Add(@{
                 cod = [string]$i['cod']; desc = [string]$i['desc']; un = [string]$i['un']
-                q = [double]$i['q']; preco = [double]$i['preco']; precoAnt = [double]$i['precoAnt']; validade = [string]$i['validade']
+                q = [double]$i['q']; preco = [double]$i['preco']; precoAnt = [double]$i['precoAnt']; custo = [double]$i['custo']; validade = [string]$i['validade']
             })
         }
         $doc = Get-Rebaixes
