@@ -60,9 +60,14 @@ function Connect-Erp($Sessao) {
     if ($r.Status -ne 200 -or -not $obj -or $obj.response.status -ne 'ok') {
         throw "Falha na autenticacao no ERP: $(Get-ErpMensagem $obj $r)"
     }
-    $Sessao.Token = $obj.response.content.token
-    # Renova 1 minuto antes do vencimento informado pelo ERP.
-    $Sessao.Expira = (Get-Date).AddSeconds([int]$obj.response.content.expiresIn - 60)
+    # Ate a 5.0.3 o token vinha em response.content; a partir da 5.0.8 vem direto em response.
+    $dadosAuth = $obj.response
+    if ($obj.response.content -and $obj.response.content.token) { $dadosAuth = $obj.response.content }
+    if (-not [string]$dadosAuth.token) { throw 'Falha na autenticacao no ERP: a resposta do login nao trouxe o token.' }
+    $Sessao.Token = [string]$dadosAuth.token
+    # Renova 1 minuto antes do vencimento informado pelo ERP (padrao 1 hora se nao vier).
+    $seg = [int]$dadosAuth.expiresIn; if ($seg -le 60) { $seg = 3600 }
+    $Sessao.Expira = (Get-Date).AddSeconds($seg - 60)
 }
 
 # GET autenticado. Renova o token quando vencido ou recusado (o ERP responde 403 para token invalido).

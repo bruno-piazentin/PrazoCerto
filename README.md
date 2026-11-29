@@ -25,7 +25,7 @@ As credenciais ficam só no servidor local; o navegador nunca as recebe.
 
 ## Como a sincronização funciona
 
-1. Autentica em `POST /v1.2/auth` e envia o token no header `token` (renovado sozinho quando vence).
+1. Autentica em `POST /v1.2/auth` e envia o token no header `token` (renovado sozinho quando vence). O token vem em `response.content` até o RP Info 5.0.3 e direto em `response` a partir da 5.0.8.019; o servidor aceita os dois.
 2. Pagina `GET /v3.2/produtounidade/listaprodutos/{lastID}/unidade/{CNPJ}/detalhado` para descobrir todos os códigos.
 3. Consulta `GET /v3.2/produtounidade/{codigo}/unidade/{CNPJ}/detalhado/estoque` para cada produto, em paralelo.
 4. Grava o resultado em `dados/produtos_{CNPJ}.json`, que a tela lê na hora.
@@ -92,7 +92,7 @@ Ainda locais (sem banco de dados): motivos, movimentos, o histórico de contagen
 ## Rebaixe → pendência de estoque no RP Info
 
 Cada rebaixe (tela Movimento > Rebaixe, ou pela Val) é gravado em `dados/pc_rebaixes.json` e enviado ao ERP (`lib/rebaixe.ps1`):
-- `POST /v1.4/pendest/incluir` (o ERP 5.0.3.029 responde 404 na v1.5 e na v1.6) com documento PES **8420** ("Pendência De Produtos - Data Curta"), pendência **400**, tipo `OU`, unidade de origem e de destino iguais à loja aberta, sem entidade e sem espécie. Cada produto vai com a quantidade (`quantidadeUnitaria`), o **novo preço** (`valor`) e a validade (`dataValidade`);
+- `POST /v1.4/pendest/incluir` (no ERP 5.0.3.029 a v1.5 e a v1.6 davam 404; a partir da 5.0.8.019 elas existem, mas a v1.4 continua em uso) com documento PES **8420** ("Pendência De Produtos - Data Curta"), pendência **400**, tipo `OU`, unidade de origem e de destino iguais à loja aberta, sem entidade e sem espécie. Cada produto vai com a quantidade (`quantidadeUnitaria`), o **novo preço** (`valor`) e a validade (`dataValidade`);
 - o documento tem os comportamentos SR e SX: a validade é obrigatória e não pode ser anterior a hoje. Se um item tiver data inválida, o ERP recusa o lançamento inteiro. Por isso o formulário tem a coluna Validade, já preenchida com o lote que vence primeiro;
 - o ERP devolve um recibo e o servidor consulta `GET /v1.0/pendest/recibo/{recibo}` até receber o número da transação;
 - situação no RP Info: **Enviado** (com a transação), **Processando** ou **Não entrou** (com a mensagem do ERP). O painel "Rebaixes no RP Info", na tela Movimento, lista os que não entraram, com o botão **Reenviar**. O reenvio consulta o recibo anterior antes de incluir de novo, para não duplicar a pendência;
