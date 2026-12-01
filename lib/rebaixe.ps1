@@ -184,6 +184,31 @@ function Test-ItemRebaixe($I, [string]$Hoje) {
     return ''
 }
 
+function ConvertTo-ItemRebaixe($I) {
+    return @{
+        cod = [string]$I['cod']; desc = [string]$I['desc']; un = [string]$I['un']
+        q = [double]$I['q']; preco = [double]$I['preco']; precoAnt = [double]$I['precoAnt']; custo = [double]$I['custo']; validade = [string]$I['validade']
+    }
+}
+
+# Grava o rebaixe (antes de enviar, para nunca perder o lancamento), envia ao ERP e grava o resultado.
+# Itens ja validados por Test-ItemRebaixe. SugestaoId > 0 quando o rebaixe nasceu de uma sugestao do celular.
+function New-Rebaixe([string]$Un, $Itens, [string]$Motivo, [string]$Usuario, [int]$SugestaoId) {
+    $doc = Get-Rebaixes
+    $doc.seq++
+    $r = @{
+        id = [int]$doc.seq; criadoEm = [string](Get-Agora); unidade = $Un
+        motivo = $Motivo; usuario = $Usuario; itens = @($Itens)
+        status = 'erro'; erro = ''; recibo = ''; transacao = ''; tentativas = 0; ultimaTentativa = ''; enviadoEm = ''
+    }
+    if ($SugestaoId -gt 0) { $r['sugestaoId'] = $SugestaoId }
+    $doc.rebaixes.Insert(0, $r)
+    Save-Rebaixes $doc
+    Send-RebaixeErp $r
+    Save-Rebaixes $doc
+    return $r
+}
+
 function Invoke-RotaUnidadesErp($Ctx, [string]$Caminho, [string]$Metodo) {
     if ($Caminho -eq '/api/pc/unidades-erp' -and $Metodo -eq 'GET') {
         $p = Get-CfgRebaixe
@@ -244,22 +269,9 @@ function Invoke-RotaRebaixe($Ctx, [string]$Caminho, [string]$Metodo) {
         foreach ($i in $itens) {
             $e = Test-ItemRebaixe $i $hoje
             if ($e) { return Send-Json $Ctx 400 @{ erro = $e } }
-            [void]$limpos.Add(@{
-                cod = [string]$i['cod']; desc = [string]$i['desc']; un = [string]$i['un']
-                q = [double]$i['q']; preco = [double]$i['preco']; precoAnt = [double]$i['precoAnt']; custo = [double]$i['custo']; validade = [string]$i['validade']
-            })
+            [void]$limpos.Add((ConvertTo-ItemRebaixe $i))
         }
-        $doc = Get-Rebaixes
-        $doc.seq++
-        $r = @{
-            id = [int]$doc.seq; criadoEm = [string](Get-Agora); unidade = $un
-            motivo = [string]$corpo['motivo']; usuario = [string]$corpo['usuario']; itens = $limpos.ToArray()
-            status = 'erro'; erro = ''; recibo = ''; transacao = ''; tentativas = 0; ultimaTentativa = ''; enviadoEm = ''
-        }
-        $doc.rebaixes.Insert(0, $r)
-        Save-Rebaixes $doc
-        Send-RebaixeErp $r
-        Save-Rebaixes $doc
+        $r = New-Rebaixe $un $limpos.ToArray() ([string]$corpo['motivo']) ([string]$corpo['usuario']) 0
         return Send-Json $Ctx 200 @{ rebaixe = $r }
     }
 

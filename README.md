@@ -123,6 +123,15 @@ Em Configurações > Faixas de validade:
 
 Cada movimento grava preço de venda, custo e preço de compra, e cada item de rebaixe grava o custo. Por isso, mudar a base recalcula também os meses anteriores. Registros gravados antes disso usam o custo atual do produto. As preferências ficam em `preferencias.valorPerdas` e `preferencias.valorSalvos`.
 
+## Sugestão de rebaixe (celular → web → RP Info)
+
+1. **Celular, opção "Sugestão Rebaixe"**: o operador ou o gerente escolhe a loja, lê o código de barras com a câmera (ou digita o código de barras ou o código interno) e informa quantidade, validade, lote e valor sugerido para venda. A validade vem preenchida com a da última compra, quando existe. A sugestão fica como rascunho no aparelho (funciona sem rede) até "Enviar sugestão".
+2. **Web, Movimento → "Sugestões de rebaixe"**: o botão mostra quantas estão pendentes nas lojas do usuário. Em "Analisar", cada produto pode ser rebaixado ou não, com quantidade, validade e preço livres (os da loja vêm preenchidos). Com ao menos um produto marcado, o rebaixe é gravado e enviado ao RP Info pelo mesmo caminho do Rebaixe (`New-Rebaixe` em `lib/rebaixe.ps1`), com o número da sugestão no registro. Sem nenhum marcado, a sugestão fica Recusada. Uma resposta opcional aparece para a loja.
+3. **Celular**: a loja acompanha a situação (Aguardando, Atendida, Não rebaixada) e o que foi rebaixado de cada produto.
+
+- Permissão "Sugestão de rebaixe" no cadastro do usuário (Aplicativo mobile). Usuários cadastrados antes valem pelo "Acesso à versão mobile". Quem tem só essa permissão também pesquisa produto no celular.
+- Dados em `dados/pc_sugestoes.json` (`lib/sugestoes.ps1`). Rotas: `GET/POST /api/pc/m/sugestoes` (celular, reenviar o mesmo rascunho não duplica), `GET /api/pc/sugestoes` e `POST /api/pc/sugestoes/{id}/resolver` (web; uma sugestão já resolvida devolve 409, o que impede rebaixar duas vezes).
+
 ## Val: assistente de IA
 
 Botão "Pergunte pra Val" no canto da versão web e balão "A Val te avisa" ao entrar (produtos para resgatar, vencidos, auditorias atrasadas, calculados sem IA).

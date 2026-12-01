@@ -345,6 +345,47 @@ body{font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
   <div class="foot"><button class="btn" type="button" id="xSync"></button></div>
 </section>
 
+<!-- Sugestão de rebaixe: lista -->
+<section class="scr" id="sSug" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar aria-label="Voltar"></button><h1>Sugestão Rebaixe</h1><button class="ibtn plain" type="button" id="gRef" aria-label="Atualizar sugestões"></button></div></header>
+  <main id="gLista"></main>
+  <div class="foot"><button class="btn" type="button" id="gNova"></button></div>
+</section>
+
+<!-- Sugestão de rebaixe: lançamento -->
+<section class="scr" id="sSugEd" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar="sug" aria-label="Voltar para as sugestões"></button><h1>Nova sugestão</h1><button class="ibtn plain" type="button" id="eDescartar" aria-label="Descartar esta sugestão"></button></div></header>
+  <main>
+    <div class="card">
+      <div class="field"><label for="eLoja">Loja</label><select class="input" id="eLoja"></select><div class="msg" id="eLojaM"></div></div>
+      <form class="field" id="fEProd" novalidate>
+        <label for="eCod">Código de barras ou código interno</label>
+        <div class="row"><input class="input" id="eCod" inputmode="numeric" autocomplete="off" enterkeyhint="search">
+          <button class="cam" type="button" id="eCam" aria-label="Ler código com a câmera"></button></div>
+        <div class="err" id="eCodE"></div>
+      </form>
+      <form id="fEItem" novalidate hidden>
+        <div class="alert ok" id="eProd" style="margin-bottom:14px"></div>
+        <div class="field"><label for="eQ">Quantidade</label><input class="input" id="eQ" inputmode="decimal" autocomplete="off"><div class="err" id="eQE"></div></div>
+        <div class="field"><label for="eV">Validade</label><input class="input" id="eV" type="date"><div class="msg" id="eVM"></div><div class="err" id="eVE"></div></div>
+        <div class="field"><label for="eL">Lote (opcional)</label><input class="input" id="eL" maxlength="20" autocomplete="off"></div>
+        <div class="field"><label for="eP">Valor sugerido para venda (R$)</label><input class="input" id="eP" inputmode="decimal" autocomplete="off"><div class="msg" id="ePM"></div><div class="err" id="ePE"></div></div>
+        <div class="row"><button class="btn ghost" type="button" id="eCanc" style="flex:1">Cancelar</button><button class="btn" type="submit" style="flex:1">Adicionar</button></div>
+      </form>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>Produtos da sugestão</b><span class="msg" id="eResumo"></span></div>
+      <ul class="list" id="eLista"></ul>
+      <div class="field" style="margin:12px 0 0"><label for="eObs">Observação (opcional)</label><input class="input" id="eObs" maxlength="500" autocomplete="off" placeholder="Ex.: produtos na ponta de gôndola"></div></div>
+  </main>
+  <div class="foot"><button class="btn" type="button" id="eEnviar"></button></div>
+</section>
+
+<!-- Sugestão de rebaixe enviada -->
+<section class="scr" id="sSugVer" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar="sug" aria-label="Voltar para as sugestões"></button><h1 id="vTit">Sugestão</h1><span style="width:48px"></span></div></header>
+  <main id="vBox"></main>
+</section>
+
 <!-- Configuração da conexão -->
 <section class="scr" id="sConf" hidden>
   <header class="top"><div class="top-row"><button class="ibtn plain" type="button" id="cfVoltar" aria-label="Voltar"></button><h1>Configuração da conexão</h1>
@@ -405,6 +446,7 @@ const ICO = {
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>',
   refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>',
   busca:'<svg viewBox="0 0 64 64" fill="currentColor"><path d="M6 14a4 4 0 0 1 4-4h14l6 6h24a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"/><circle cx="31" cy="34" r="9" fill="none" stroke="#fff" stroke-width="5"/><path d="M38 41l7 7" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>',
+  rebaixe:'<svg viewBox="0 0 64 64" fill="currentColor"><path d="M8 12a4 4 0 0 1 4-4h18a4 4 0 0 1 2.8 1.2l20 20a4 4 0 0 1 0 5.6l-18 18a4 4 0 0 1-5.6 0l-20-20A4 4 0 0 1 8 30z"/><circle cx="19" cy="19" r="4" fill="#fff"/><path d="M34 25v16M27 34l7 7 7-7" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   tarefa:'<svg viewBox="0 0 64 64" fill="currentColor"><rect x="8" y="10" width="48" height="44" rx="6"/><path d="M17 24h14M17 34h10M17 44h14" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M36 34l5 5 9-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
   info:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5v.5" stroke="var(--brand)" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -425,7 +467,8 @@ $('#btnSair').innerHTML = ICO.logout;
 $$('[data-voltar]').forEach(b=>b.innerHTML = ICO.back);
 $('#cfVoltar').innerHTML = $('#cnVoltar').innerHTML = ICO.back;
 $('#aRef').innerHTML = ICO.refresh;
-$('#cCam').innerHTML = $('#xCam').innerHTML = ICO.cam;
+$('#cCam').innerHTML = $('#xCam').innerHTML = $('#eCam').innerHTML = ICO.cam;
+$('#gRef').innerHTML = ICO.refresh; $('#eDescartar').innerHTML = ICO.lixo;
 
 /* ===== Sessão e dados guardados no aparelho =====
    Lançamentos ficam no celular até "Sincronizar"; assim a contagem segue mesmo sem rede. */
@@ -450,8 +493,8 @@ const base = () => { const u=urlConn(conn()); return u===location.origin ? '' : 
 lerConexoes();
 
 const chave = () => 'pcm_'+CF.ativa+'_'+S.user.usuario;
-let local = { auditorias:[], lancs:{}, sinc:{} };
-function lerLocal(){ try{ local = JSON.parse(localStorage.getItem(chave())) || local; }catch(_){ } local.lancs=local.lancs||{}; local.sinc=local.sinc||{}; local.auditorias=local.auditorias||[]; }
+let local = { auditorias:[], lancs:{}, sinc:{}, sugs:[], sugsEnv:[] };
+function lerLocal(){ try{ local = JSON.parse(localStorage.getItem(chave())) || local; }catch(_){ } local.lancs=local.lancs||{}; local.sinc=local.sinc||{}; local.auditorias=local.auditorias||[]; local.sugs=local.sugs||[]; local.sugsEnv=local.sugsEnv||[]; }
 function gravarLocal(){ try{ localStorage.setItem(chave(), JSON.stringify(local)); }catch(_){ toast('Não foi possível guardar no aparelho. Sincronize assim que possível.'); } }
 function lerSessao(){ try{ return JSON.parse(localStorage.getItem('pcm_sessao')); }catch(_){ return null; } }
 
@@ -502,8 +545,11 @@ $('#btnSair').addEventListener('click', ()=>{
 /* ===== Início: operações conforme o acesso do usuário ===== */
 const OPS = [
   {id:'cons', nome:'Consulta de Produtos', ico:'busca', perm:'mobileConsulta', abrir:abrirConsulta},
-  {id:'aud', nome:'Auditoria por Tarefa', ico:'tarefa', perm:'mobileAuditoria', abrir:abrirAuditorias}
+  {id:'aud', nome:'Auditoria por Tarefa', ico:'tarefa', perm:'mobileAuditoria', abrir:abrirAuditorias},
+  {id:'sug', nome:'Sugestão Rebaixe', ico:'rebaixe', perm:'mobileSugestao', abrir:abrirSugestoes}
 ];
+/* Usuário gravado antes da Sugestão Rebaixe não tem o campo: vale pelo acesso ao celular (igual ao servidor). */
+const podeOp = o => o.perm==='mobileSugestao' && S.user[o.perm]===undefined ? !!S.user.mobile : !!S.user[o.perm];
 function iniciar(){
   lerLocal();
   $('#hNome').textContent = S.user.nome; $('#hCod').textContent = S.user.cod + ' · ' + S.user.perfil;
@@ -514,9 +560,9 @@ function pendentes(id){ return (local.lancs[id]||[]).filter(l=>l.status!=='ok').
 function renderTiles(){
   const nPend = Object.keys(local.lancs).reduce((s,k)=>s+pendentes(k),0);
   $('#tiles').innerHTML = OPS.map(o=>{
-    const ok = !!S.user[o.perm];
+    const ok = podeOp(o), nRasc = local.sugs.length;
     return `<button type="button" class="tile" data-op="${o.id}" aria-disabled="${!ok}"${ok?'':' aria-label="'+o.nome+' (sem acesso)"'}>
-      ${!ok?`<span class="lock">${ICO.cadeado}</span>`:''}${ok&&o.id==='aud'&&nPend?`<span class="badge" aria-label="${nPend} lançamentos sem sincronizar">${nPend}</span>`:''}
+      ${!ok?`<span class="lock">${ICO.cadeado}</span>`:''}${ok&&o.id==='aud'&&nPend?`<span class="badge" aria-label="${nPend} lançamentos sem sincronizar">${nPend}</span>`:''}${ok&&o.id==='sug'&&nRasc?`<span class="badge" aria-label="${nRasc} sugestões não enviadas">${nRasc}</span>`:''}
       <b>${o.nome}</b>${ICO[o.ico]}</button>`;
   }).join('');
 }
@@ -526,7 +572,7 @@ $('#tiles').addEventListener('click', e=>{
   if(b.getAttribute('aria-disabled')==='true'){ toast('Seu usuário não tem acesso a esta operação. Peça a um administrador.'); return; }
   o.abrir();
 });
-$$('[data-voltar]').forEach(b=>b.addEventListener('click', ()=>{ pararScan(); if(b.dataset.voltar==='aud') abrirAuditorias(); else { renderTiles(); tela('sHome'); } }));
+$$('[data-voltar]').forEach(b=>b.addEventListener('click', ()=>{ pararScan(); if(b.dataset.voltar==='aud') abrirAuditorias(); else if(b.dataset.voltar==='sug') abrirSugestoes(); else { renderTiles(); tela('sHome'); } }));
 
 /* ===== Leitura de código de barras =====
    Câmera ao vivo quando o navegador permite (HTTPS ou o próprio computador); na rede local sem HTTPS,
@@ -785,6 +831,152 @@ $('#xLista').addEventListener('click', e=>{
   const ls=local.lancs[S.aud.id]; local.lancs[S.aud.id]=ls.filter(l=>l.id!==b.dataset.del); gravarLocal(); renderLanc();
 });
 $('#xSync').addEventListener('click', async ()=>{ $('#xSync').disabled=true; await sincronizar(S.aud.id); const a=local.auditorias.find(x=>String(x.id)===String(S.aud.id)); if(a) S.aud=a; renderLanc(); });
+
+/* ===== Sugestão de rebaixe =====
+   Montada no aparelho (rascunho, funciona sem rede) e enviada de uma vez. Na versão web, em Movimento >
+   Sugestões de rebaixe, o escritório decide item a item e o rebaixe vai ao RP Info. A loja acompanha aqui. */
+const SUG_ST = { Pendente:['','Aguardando o escritório'], Atendida:['ok','Atendida'], Recusada:['bad','Não rebaixada'] };
+const nomeLoja = cod => { const u=S.unidades.find(x=>x.cod===cod); return u&&u.nome ? `${cod} — ${u.nome}` : cod; };
+const qtdProd = n => `${n} ${n===1?'produto':'produtos'}`;
+function abrirSugestoes(){ tela('sSug'); renderSugs(); carregarSugs(true); }
+async function carregarSugs(avisar){
+  $('#gRef').disabled=true;
+  try{ const d=await api('GET','/api/pc/m/sugestoes'); local.sugsEnv=d.sugestoes||[]; gravarLocal(); }
+  catch(err){ if(avisar!==true) toast(err.message); else if(!local.sugsEnv.length) toast('Sem conexão: '+err.message); }
+  finally{ $('#gRef').disabled=false; renderSugs(); }
+}
+$('#gRef').addEventListener('click', ()=>carregarSugs(false));
+function renderSugs(){
+  $('#gNova').innerHTML = `${ICO.mais} Nova sugestão`;
+  const rasc = local.sugs.map((s,i)=>`<button type="button" class="card pick" data-rasc="${i}" style="width:100%;text-align:left">
+      <div class="row" style="justify-content:space-between"><b>Rascunho</b><span class="st">Não enviada</span></div>
+      <div class="msg">${esc(nomeLoja(s.unidade))} · ${qtdProd(s.itens.length)} · iniciada ${esc(s.criadaEm)}</div></button>`).join('');
+  const env = local.sugsEnv.map((s,i)=>{ const [cls,txt]=SUG_ST[s.status]||SUG_ST.Pendente, its=s.itens||[], nR=its.filter(x=>x.situacao==='rebaixado').length;
+    return `<button type="button" class="card pick" data-env="${i}" style="width:100%;text-align:left">
+      <div class="row" style="justify-content:space-between"><b>Sugestão nº ${s.id}</b><span class="st ${cls}">${txt}</span></div>
+      <div class="msg">${esc(nomeLoja(s.unidade))} · ${qtdProd(its.length)} · ${fmtCurta(s.criadaEm)} ${esc(String(s.criadaEm).slice(11,16))}</div>
+      ${s.status==='Atendida'?`<div class="msg">${nR} de ${its.length} rebaixados</div>`:''}</button>`; }).join('');
+  $('#gLista').innerHTML = (rasc||env) ? (rasc?`<p class="msg" style="margin:0 0 8px">Rascunhos neste aparelho: toque para continuar e enviar.</p>${rasc}`:'') + (env?`<p class="msg" style="margin:12px 0 8px">Enviadas</p>${env}`:'')
+    : '<div class="empty">Nenhuma sugestão ainda.<br>Toque em "Nova sugestão" e leia o código dos produtos que precisam de rebaixe.</div>';
+}
+$('#gLista').addEventListener('click', e=>{
+  const r=e.target.closest('[data-rasc]'); if(r){ abrirEditorSug(local.sugs[Number(r.dataset.rasc)]); return; }
+  const v=e.target.closest('[data-env]'); if(v) verSug(local.sugsEnv[Number(v.dataset.env)]);
+});
+$('#gNova').addEventListener('click', ()=>abrirEditorSug(null));
+
+function abrirEditorSug(s){
+  S.sug = s || {idLocal:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8), unidade:'', observacao:'', itens:[], criadaEm:`${fmtCurta(hoje())} ${agoraHM()}`};
+  S.sugProd = null;
+  const un = S.unidades.length ? S.unidades : [{cod:S.user.unidade, nome:''}];
+  if(!S.sug.unidade && un.length===1) S.sug.unidade = un[0].cod;
+  $('#eLoja').innerHTML = (un.length>1?'<option value="">Selecione a loja</option>':'') + un.map(u=>`<option value="${esc(u.cod)}"${u.cod===S.sug.unidade?' selected':''}>${esc(u.cod)}${u.nome?' — '+esc(u.nome):''}</option>`).join('');
+  $('#eObs').value = S.sug.observacao||''; $('#eCod').value=''; $('#eCodE').textContent=''; $('#fEItem').hidden=true;
+  renderEditorSug(); tela('sSugEd');
+}
+/* Rascunho só vai para a lista depois do primeiro produto; sem produto, sair não deixa sugestão vazia. */
+function gravarRascunho(){
+  const i=local.sugs.findIndex(x=>x.idLocal===S.sug.idLocal);
+  if(S.sug.itens.length){ if(i<0) local.sugs.unshift(S.sug); }
+  else if(i>=0) local.sugs.splice(i,1);
+  gravarLocal();
+}
+function renderEditorSug(){
+  const s=S.sug, n=s.itens.length;
+  $('#eLoja').disabled = n>0;
+  $('#eLojaM').textContent = n>0 ? 'Para trocar de loja, envie ou descarte esta sugestão.' : '';
+  $('#eResumo').textContent = qtdProd(n);
+  $('#eLista').innerHTML = n ? s.itens.map((it,i)=>`<li><div class="grow"><div class="pname">${esc(it.desc)}</div>
+      <div class="msg">${nf.format(it.q)} ${esc(it.un)} · val. ${fmtDate(it.validade)}${it.lote?' · lote '+esc(it.lote):''}</div>
+      <div class="msg">De ${brl.format(it.precoAtual)} por <b>${brl.format(it.preco)}</b> (−${Math.round((1-it.preco/it.precoAtual)*100)}%)</div></div>
+      <button type="button" class="x" data-del="${i}" aria-label="Remover ${esc(it.desc)}">${ICO.x}</button></li>`).join('')
+    : '<li class="msg">Nenhum produto ainda. Selecione a loja e leia ou digite o código.</li>';
+  $('#eEnviar').disabled = !n;
+  $('#eEnviar').innerHTML = `${ICO.enviar} Enviar sugestão${n?` (${n})`:''}`;
+}
+$('#eLoja').addEventListener('change', e=>{ S.sug.unidade=e.target.value; $('#fEItem').hidden=true; S.sugProd=null; });
+$('#eObs').addEventListener('input', e=>{ S.sug.observacao=e.target.value; if(S.sug.itens.length) gravarRascunho(); });
+$('#eCam').addEventListener('click', ()=>{ if(!S.sug.unidade){ toast('Selecione a loja primeiro.'); return; } lerCodigo(t=>{ $('#eCod').value=t; acharSug(); }); });
+$('#fEProd').addEventListener('submit', e=>{ e.preventDefault(); acharSug(); });
+async function acharSug(){
+  const un=S.sug.unidade, v=$('#eCod').value.trim(); $('#eCodE').textContent='';
+  if(!un){ toast('Selecione a loja.'); $('#eLoja').focus(); return; }
+  if(!v){ $('#eCodE').textContent='Leia ou digite o código.'; $('#eCod').focus(); return; }
+  $('#eCodE').textContent='Pesquisando…';
+  try{
+    const d=await api('GET',`/api/pc/m/produtos?un=${encodeURIComponent(un)}&tipo=codigo&valor=${encodeURIComponent(v)}`);
+    $('#eCodE').textContent='';
+    if(!d.produtos.length){ $('#eCodE').textContent='Produto não encontrado nesta loja. Confira o código de barras ou o código interno.'; if(navigator.vibrate) navigator.vibrate([60,60,60]); return; }
+    escolherSug(d.produtos[0]);
+  }catch(err){ $('#eCodE').textContent=err.message; }
+}
+function escolherSug(p){
+  S.sugProd=p;
+  $('#eProd').innerHTML=`<b>${esc(p.desc)}</b><br>Cód. ${esc(p.cod)} · ${esc(p.un)}${p.emAuditoria?'':' · estoque '+nf.format(p.estoque||0)+' '+esc(p.un)}`;
+  /* Validade sugerida: a compra que vence primeiro de hoje em diante. */
+  const vals=(p.compras||[]).map(c=>c.v).filter(v=>v && v>=hoje()).sort();
+  $('#eQ').value=''; $('#eV').value=vals[0]||''; $('#eL').value=''; $('#eP').value='';
+  $('#eVM').textContent = vals[0] ? 'Preenchida com a validade da última compra. Confira na embalagem.' : '';
+  $('#ePM').textContent = `Preço atual: ${brl.format(p.preco)}. O valor sugerido precisa ser menor.`;
+  ['eQ','eV','eP'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#'+i+'E').textContent=''; });
+  $('#fEItem').hidden=false; $('#eQ').focus();
+}
+$('#eCanc').addEventListener('click', ()=>{ S.sugProd=null; $('#fEItem').hidden=true; $('#eCod').value=''; $('#eCod').focus(); });
+$('#fEItem').addEventListener('submit', e=>{
+  e.preventDefault();
+  const p=S.sugProd; if(!p) return;
+  const q=parseNum($('#eQ').value), v=$('#eV').value, lote=$('#eL').value.trim(), pr=Math.round(parseNum($('#eP').value)*100)/100;
+  ['eQ','eV','eP'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#'+i+'E').textContent=''; });
+  const bad=(id,m)=>{ $('#'+id).classList.add('invalid'); $('#'+id+'E').textContent=m; $('#'+id).focus(); };
+  if($('#eQ').value.trim()==='' || isNaN(q) || q<=0) return bad('eQ','Informe a quantidade a rebaixar.');
+  if(!v) return bad('eV','Informe a validade.');
+  if(v<hoje()) return bad('eV','Validade vencida: o rebaixe só vale de hoje em diante.');
+  if($('#eP').value.trim()==='' || isNaN(pr) || pr<=0) return bad('eP','Informe o valor sugerido para venda.');
+  if(p.preco>0 && pr>=p.preco) return bad('eP',`Precisa ser menor que o preço atual (${brl.format(p.preco)}).`);
+  const it={cod:p.cod, ean:p.ean, desc:p.desc, un:p.un, precoAtual:p.preco, q, validade:v, lote, preco:pr};
+  const i=S.sug.itens.findIndex(x=>x.cod===it.cod && x.validade===it.validade && (x.lote||'').toUpperCase()===lote.toUpperCase());
+  if(i>=0) S.sug.itens[i]=it; else S.sug.itens.unshift(it);
+  gravarRascunho();
+  if(navigator.vibrate) navigator.vibrate(40);
+  toast(i>=0 ? 'Produto atualizado na sugestão.' : `Adicionado: ${nf.format(q)} ${p.un} por ${brl.format(pr)}.`);
+  S.sugProd=null; $('#fEItem').hidden=true; $('#eCod').value=''; renderEditorSug(); $('#eCod').focus();
+});
+$('#eLista').addEventListener('click', e=>{
+  const b=e.target.closest('[data-del]'); if(!b) return;
+  S.sug.itens.splice(Number(b.dataset.del),1); gravarRascunho(); renderEditorSug();
+});
+$('#eDescartar').addEventListener('click', ()=>{
+  if(S.sug.itens.length && !confirm(`Descartar esta sugestão com ${qtdProd(S.sug.itens.length)}? Ela não será enviada.`)) return;
+  S.sug.itens=[]; gravarRascunho(); abrirSugestoes();
+});
+$('#eEnviar').addEventListener('click', async ()=>{
+  const s=S.sug; if(!s.itens.length) return;
+  if(!confirm(`Enviar a sugestão de rebaixe com ${qtdProd(s.itens.length)} da loja ${nomeLoja(s.unidade)}?`)) return;
+  const b=$('#eEnviar'); b.disabled=true; b.innerHTML='Enviando…';
+  try{
+    const d=await api('POST','/api/pc/m/sugestoes',{idLocal:s.idLocal, unidade:s.unidade, observacao:s.observacao||'', itens:s.itens.map(({cod,q,validade,lote,preco})=>({cod,q,validade,lote,preco}))});
+    local.sugs=local.sugs.filter(x=>x.idLocal!==s.idLocal);
+    local.sugsEnv=[d.sugestao, ...local.sugsEnv.filter(x=>x.id!==d.sugestao.id)]; gravarLocal();
+    toast(`Sugestão nº ${d.sugestao.id} enviada. Acompanhe a resposta do escritório aqui.`);
+    abrirSugestoes();
+  }catch(err){ toast('Não foi possível enviar: '+err.message+' A sugestão continua guardada no aparelho.'); renderEditorSug(); }
+});
+
+function verSug(s){
+  const [cls,txt]=SUG_ST[s.status]||SUG_ST.Pendente, its=s.itens||[];
+  const sit = it => it.situacao==='rebaixado'
+      ? `<span class="st ok">Rebaixado</span><div class="msg">${nf.format(it.qRebaixe)} ${esc(it.un)} por <b>${brl.format(it.precoRebaixe)}</b>${it.validadeRebaixe&&it.validadeRebaixe!==it.validade?' · val. '+fmtDate(it.validadeRebaixe):''}</div>`
+    : it.situacao==='recusado' ? '<span class="st bad">Não rebaixado</span>' : '<span class="st">Aguardando</span>';
+  $('#vTit').textContent=`Sugestão nº ${s.id}`;
+  $('#vBox').innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>${esc(nomeLoja(s.unidade))}</b><span class="st ${cls}">${txt}</span></div>
+      <div class="msg">Enviada em ${fmtDate(s.criadaEm)} ${esc(String(s.criadaEm).slice(11,16))}${s.observacao?' · '+esc(s.observacao):''}</div>
+      ${s.resolvidaEm?`<div class="msg">Respondida em ${fmtDate(s.resolvidaEm)} ${esc(String(s.resolvidaEm).slice(11,16))}</div>`:''}
+      ${s.resposta?`<div class="alert ${s.status==='Recusada'?'warn':'ok'}" style="margin-top:10px">${esc(s.resposta)}</div>`:''}</div>
+    <div class="card"><ul class="list">${its.map(it=>`<li><div class="grow"><div class="pname">${esc(it.desc)}</div>
+      <div class="msg">Sugerido: ${nf.format(it.q)} ${esc(it.un)} · val. ${fmtDate(it.validade)}${it.lote?' · lote '+esc(it.lote):''} · ${brl.format(it.precoSugerido)} (era ${brl.format(it.precoAtual)})</div>
+      ${sit(it)}</div></li>`).join('')}</ul></div>`;
+  tela('sSugVer');
+}
 
 /* ===== Configuração da conexão ===== */
 let voltarConf = 'sLogin', editando = null;

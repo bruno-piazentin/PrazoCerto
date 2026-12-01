@@ -12,6 +12,7 @@
 #   GET  /api/pc/m/unidades
 #   GET  /api/pc/m/produtos?un=&tipo=codigo|descricao&valor=
 #   POST /api/pc/m/marcar                     { un, cod, marcado }  (usuario com "pode marcar para rebaixa")
+#   GET/POST /api/pc/m/sugestoes              sugestao de rebaixe, ver lib/sugestoes.ps1
 #   GET  /api/pc/m/auditorias                 auditorias abertas do usuario, sem a quantidade esperada
 #   POST /api/pc/m/auditorias/{id}/aceitar    Aguardando contagem -> Contagem
 #   POST /api/pc/m/auditorias/{id}/sincronizar { lancamentos:[{id,cod,q,v,lote,data,hora}] }
@@ -336,7 +337,8 @@ function Invoke-RotaMobile($Ctx, [string]$Caminho, [string]$Metodo) {
     }
 
     if ($Caminho -eq '/api/pc/m/produtos' -and $Metodo -eq 'GET') {
-        if (-not $u['mobileConsulta']) { return Send-Json $Ctx 403 @{ erro = 'Sem permissão para consultar produtos.' } }
+        # A sugestao de rebaixe tambem pesquisa produto, mesmo sem a consulta liberada.
+        if (-not $u['mobileConsulta'] -and -not (Test-PodeSugerir $u)) { return Send-Json $Ctx 403 @{ erro = 'Sem permissão para consultar produtos.' } }
         $un = [string]$q['un']
         if ($acesso -notcontains $un) { return Send-Json $Ctx 403 @{ erro = 'Sem acesso a esta loja.' } }
         $loja = Get-Unidade $un
@@ -362,6 +364,8 @@ function Invoke-RotaMobile($Ctx, [string]$Caminho, [string]$Metodo) {
         $marc = Read-Doc 'marcacoes'; if (-not $marc) { $marc = @{} }
         return Send-Json $Ctx 200 @{ produtos = (ConvertTo-Lista ($achados | ForEach-Object { ConvertTo-ProdutoMobile $_ $cache $un $ocultos $marc })) }
     }
+
+    if ($Caminho -eq '/api/pc/m/sugestoes') { return Invoke-RotaSugestoesMobile $Ctx $Caminho $Metodo $u $acesso }
 
     if ($Caminho -eq '/api/pc/m/marcar' -and $Metodo -eq 'POST') {
         if (-not $u['podeMarcar']) { return Send-Json $Ctx 403 @{ erro = 'Sem permissão para marcar produtos para rebaixa.' } }

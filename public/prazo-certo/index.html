@@ -222,6 +222,11 @@ h1,h2,h3,p{margin:0}
 .app[data-compact="0"] .dtable td .dt{font-size:15px}
 .head-actions{display:flex;gap:8px;flex-wrap:wrap}
 .head-actions .btn{min-width:168px;justify-content:center}
+.sug-cnt{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.sug-cnt[hidden]{display:none}
+.sg-tbl input.input{min-width:0;width:100%}
+.sg-tbl tr.off td{opacity:.55}
+.sg-tbl tr.off td:first-child{opacity:1}
 .rb-tbl .input{height:38px;width:110px;text-align:right}
 .rb-tbl .below{color:var(--red);font-size:12px}
 .rb-tbl .input[type=date]{width:150px;text-align:left}
@@ -1220,6 +1225,7 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                       <p class="muted">Histórico de entradas, saídas, perdas, baixas e ajustes de estoque.</p>
                     </div>
                     <div class="head-actions">
+                      <button class="btn btn-ghost" id="btnSugestoes" type="button"><span data-ico="phone"></span><span class="lbl">Sugestões de rebaixe</span><span class="sug-cnt" id="sugCnt" hidden></span></button>
                       <button class="btn btn-ghost" id="btnRebaixa" type="button"><span data-ico="tag"></span><span class="lbl">Rebaixe</span></button>
                       <button class="btn btn-primary" id="btnBaixa" type="button"><span data-ico="trash"></span><span class="lbl">Baixa produtos</span></button>
                     </div>
@@ -1848,6 +1854,7 @@ function normUsuario(u){
   if(n.mobileConsulta===undefined) n.mobileConsulta = !!n.mobile;
   if(n.mobileAuditoria===undefined) n.mobileAuditoria = !!n.mobile;
   if(n.podeMarcar===undefined) n.podeMarcar = ['Administrador','Gerente'].includes(n.perfil);
+  if(n.mobileSugestao===undefined) n.mobileSugestao = !!n.mobile;
   return n;
 }
 let usuariosProntos = null;
@@ -2011,6 +2018,7 @@ function showView(v){
   if(v==='config') renderConfig();
   if(v==='sync') renderSync();
   if(v==='relatorios') renderRelatorio();
+  if(v==='movimento') carregarSugestoes().catch(()=>{});
 }
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-view]'); if(!b) return;
@@ -3034,7 +3042,7 @@ function renderRebaixesErp(){
     const [cls,txt] = RB_STATUS[r.status] || RB_STATUS.erro, its = r.itens||[];
     const prods = its.length===1 ? esc(its[0].desc||('Cód. '+its[0].cod)) : `${its.length} produtos<div class="sub">${its.slice(0,3).map(i=>esc(i.desc||i.cod)).join(', ')}${its.length>3?'…':''}</div>`;
     const det = r.status==='enviado' ? `<div class="sub">Transação ${esc(r.transacao)}</div>` : (r.erro?`<div class="err-txt">${esc(r.erro)}</div>`:'');
-    return `<tr style="cursor:default"><td>${r.id}</td><td>${dtHora(r.criadoEm)}</td><td>${prods}</td><td>${esc(r.motivo)}</td><td>${esc(usuarioNome(r.usuario))}</td>
+    return `<tr style="cursor:default"><td>${r.id}</td><td>${dtHora(r.criadoEm)}</td><td>${prods}</td><td>${esc(r.motivo)}${r.sugestaoId?`<div class="sub">Sugestão nº ${r.sugestaoId} da loja</div>`:''}</td><td>${esc(usuarioNome(r.usuario))}</td>
       <td><span class="st ${cls}">${txt}</span>${det}${r.tentativas>1?`<div class="sub">${r.tentativas} tentativas · última ${dtHora(r.ultimaTentativa)}</div>`:''}</td>
       <td><div class="inline"><button class="btn btn-ghost" type="button" data-rb-det="${r.id}">Detalhes</button>${r.status!=='enviado'?`<button class="btn btn-ghost" type="button" data-rb-reenviar="${r.id}">Reenviar</button>`:''}</div></td></tr>`;
   }).join('');
@@ -3332,6 +3340,7 @@ async function enterApp(){
   Promise.resolve(loadProducts()).then(async ()=>{ if(await carregarMarcacoes()){ renderList(); renderChips(); renderDashboard(); } });
   loadUsers(); loadUnidadesView(); loadFornecedores(); loadMotivos(); loadCeps(); renderTasks(); renderMovimento();
   carregarRebaixes().catch(e=>toast('Não foi possível carregar os rebaixes do servidor: '+e.message));
+  carregarSugestoes().catch(()=>{});
   carregarMovimentos().catch(e=>toast('Não foi possível carregar os movimentos do servidor: '+e.message));
   valCarregarCfg();
 }
@@ -4262,6 +4271,149 @@ function openRebaixaForm(lista){
   });
 }
 
+/* ===== Sugestões de rebaixe (lançadas no celular, em "Sugestão Rebaixe") =====
+   A loja sugere quantidade, validade, lote e valor. Aqui, quem tem acesso a Movimento decide item a item, pode
+   mudar quantidade, validade e preço, e o rebaixe vai ao RP Info pelo mesmo caminho do rebaixe comum
+   (POST /api/pc/sugestoes/{id}/resolver, que grava o rebaixe e marca a sugestão numa chamada só). */
+const SG_ST = { Pendente:['st-warn','Pendente'], Atendida:['st-ok','Atendida'], Recusada:['st-off','Recusada'] };
+state.sugestoes = [];
+let sgFiltro = 'Pendente';
+async function carregarSugestoes(){
+  const d = await ERP.get('/api/pc/sugestoes');
+  state.sugestoes = (d && d.sugestoes) || [];
+  atualizarSugCnt();
+  if($('#sgBox')) renderSugestoes();
+}
+const sugVisiveis = () => { const un=accessUnits(state.user); return state.sugestoes.filter(s=>un.includes(s.unidade)); };
+function atualizarSugCnt(){
+  const c=$('#sugCnt'); if(!c) return;
+  const n=sugVisiveis().filter(s=>s.status==='Pendente').length;
+  c.hidden=!n; c.textContent=n;
+  $('#btnSugestoes').setAttribute('aria-label', n ? `Sugestões de rebaixe: ${n} ${n===1?'pendente':'pendentes'}` : 'Sugestões de rebaixe');
+}
+function abrirPainelSugestoes(){
+  renderSugestoes();
+  carregarSugestoes().catch(e=>toast('Não foi possível carregar as sugestões: '+e.message));
+}
+$('#btnSugestoes').addEventListener('click', abrirPainelSugestoes);
+function renderSugestoes(){
+  const todas=sugVisiveis(), lista = sgFiltro ? todas.filter(s=>s.status===sgFiltro) : todas.slice(0,100);
+  const nP=todas.filter(s=>s.status==='Pendente').length;
+  const linhas=lista.map(s=>{
+    const [cls,txt]=SG_ST[s.status]||SG_ST.Pendente, its=s.itens||[];
+    const prods = its.length===1 ? esc(its[0].desc) : `${its.length} produtos<div class="sub">${its.slice(0,3).map(i=>esc(i.desc)).join(', ')}${its.length>3?'…':''}</div>`;
+    const tot = its.reduce((a,i)=>a+i.q*i.precoSugerido,0);
+    return `<tr style="cursor:default"><td>${s.id}</td><td>${dtHora(s.criadaEm)}</td><td>${esc(unidadeNome(s.unidade))}</td><td>${esc(s.usuarioNome||usuarioNome(s.usuario))}</td>
+      <td>${prods}${s.observacao?`<div class="sub">"${esc(s.observacao)}"</div>`:''}</td><td class="num">${brl.format(tot)}</td>
+      <td><span class="st ${cls}">${txt}</span>${s.rebaixeId?`<div class="sub">Rebaixe nº ${s.rebaixeId}</div>`:''}${s.resolvidaPor?`<div class="sub">${esc(usuarioNome(s.resolvidaPor))} · ${dtHora(s.resolvidaEm)}</div>`:''}</td>
+      <td><button class="btn ${s.status==='Pendente'?'btn-primary':'btn-ghost'}" type="button" data-sg="${s.id}">${s.status==='Pendente'?'Analisar':'Ver'}</button></td></tr>`;
+  }).join('');
+  const filtros = [['Pendente',`Pendentes (${nP})`],['','Todas']].map(([k,l])=>`<button type="button" class="btn ${sgFiltro===k?'btn-primary':'btn-ghost'}" data-sgf="${k}">${l}</button>`).join('');
+  const body = `<div class="inline" style="gap:8px;margin-bottom:12px">${filtros}</div>` + (lista.length
+    ? `<div class="tbl-scroll"><table class="tbl"><thead><tr><th>Nº</th><th>Enviada em</th><th>Loja</th><th>Enviada por</th><th>Produtos</th><th class="num">Valor sugerido</th><th>Situação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+    : `<div class="empty"><h3>${sgFiltro?'Nenhuma sugestão pendente':'Nenhuma sugestão recebida'}</h3><p class="muted">As lojas lançam as sugestões no celular, em "Sugestão Rebaixe".</p></div>`);
+  if($('#sgBox')){ $('#sgBox').innerHTML=body; return; }
+  openPanel('Sugestões de rebaixe', `<div id="sgBox">${body}</div>`, {xl:true});
+}
+$('#overlay').addEventListener('click', e=>{
+  const f=e.target.closest('[data-sgf]'); if(f){ sgFiltro=f.dataset.sgf; renderSugestoes(); return; }
+  const b=e.target.closest('[data-sg]'); if(!b) return;
+  const s=state.sugestoes.find(x=>x.id===Number(b.dataset.sg)); if(!s) return;
+  if(s.status==='Pendente') openResolverSugestao(s); else verSugestao(s);
+});
+function verSugestao(s){
+  const [cls,txt]=SG_ST[s.status]||SG_ST.Pendente;
+  const linhas=(s.itens||[]).map(i=>`<tr style="cursor:default"><td><div class="pname">${esc(i.desc)}</div><div class="sub">Cód. ${esc(i.cod)}${i.lote?' · lote '+esc(i.lote):''}</div></td>
+    <td class="num">${nf.format(i.q)} ${esc(i.un)}</td><td>${fmtDate(i.validade)}</td><td class="num">${brl.format(i.precoAtual)}</td><td class="num">${brl.format(i.precoSugerido)}</td>
+    <td>${i.situacao==='rebaixado'?`<span class="st st-ok">Rebaixado</span><div class="sub">${nf.format(i.qRebaixe)} ${esc(i.un)} por ${brl.format(i.precoRebaixe)} · val. ${fmtDate(i.validadeRebaixe)}</div>`:'<span class="st st-off">Não rebaixado</span>'}</td></tr>`).join('');
+  openPanel(`Sugestão de rebaixe nº ${s.id}`, `<p class="muted" style="margin-top:0">${esc(unidadeNome(s.unidade))} · enviada por ${esc(s.usuarioNome||usuarioNome(s.usuario))} em ${dtHora(s.criadaEm)} · <span class="st ${cls}">${txt}</span>
+      ${s.resolvidaPor?` por ${esc(usuarioNome(s.resolvidaPor))} em ${dtHora(s.resolvidaEm)}`:''}${s.rebaixeId?` · rebaixe nº ${s.rebaixeId}`:''}</p>
+    ${s.observacao?`<p><b>Observação da loja:</b> ${esc(s.observacao)}</p>`:''}${s.resposta?`<p><b>Resposta à loja:</b> ${esc(s.resposta)}</p>`:''}
+    <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Produto</th><th class="num">Qtde sugerida</th><th>Validade</th><th class="num">Preço na sugestão</th><th class="num">Valor sugerido</th><th>Decisão</th></tr></thead><tbody>${linhas}</tbody></table></div>`, {xl:true});
+}
+function openResolverSugestao(s){
+  const motivos = state.motivos.filter(m=>m.ativo && m.rebaixa);
+  const prodDe = i => listaDaUnidade(s.unidade).find(p=>p.cod===i.cod);
+  const rows=(s.itens||[]).map(i=>{
+    const p=prodDe(i), atual=p?p.preco:i.precoAtual;
+    return `<tr style="cursor:default" data-sgr="${i.n}">
+      <td><input type="checkbox" data-sgc="${i.n}" checked aria-label="Rebaixar ${esc(i.desc)}"></td>
+      <td><div class="pname">${esc(i.desc)}</div><div class="sub">Cód. ${esc(i.cod)}${i.lote?' · lote '+esc(i.lote):''}</div><div class="sub">Loja sugeriu ${nf.format(i.q)} ${esc(i.un)} · val. ${fmtDate(i.validade)}</div></td>
+      <td class="num">${p?estTxt(p,`${nf.format(p.est)} ${esc(p.un)}`):'<span class="muted">—</span>'}</td>
+      <td><input class="input" inputmode="decimal" data-sgq="${i.n}" value="${numBr(i.q)}" aria-label="Quantidade a rebaixar de ${esc(i.desc)}"><div class="err" data-sgqe="${i.n}"></div></td>
+      <td><input class="input" type="date" data-sgv="${i.n}" value="${esc(i.validade)}" min="${plus(0)}" aria-label="Validade de ${esc(i.desc)}"><div class="err" data-sgve="${i.n}"></div></td>
+      <td class="num">${brl.format(atual)}</td><td class="num">${brl.format(i.precoSugerido)}</td>
+      <td><input class="input" inputmode="decimal" data-sgp="${i.n}" value="${numBr(i.precoSugerido.toFixed(2))}" aria-label="Novo preço de ${esc(i.desc)}"></td>
+      <td class="num" data-sgd="${i.n}"></td></tr>`;
+  }).join('');
+  const body = `<div class="fgrid">
+    <div class="span2"><p class="muted" style="margin:0">${esc(unidadeNome(s.unidade))} · enviada por <b>${esc(s.usuarioNome||usuarioNome(s.usuario))}</b> em ${dtHora(s.criadaEm)}${s.observacao?` · "${esc(s.observacao)}"`:''}</p></div>
+    <div class="field span2"><label for="sg-motivo">Motivo da rebaixa</label><select class="input" id="sg-motivo"><option value="">Selecione o motivo</option>${motivos.map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join('')}</select><div class="err" id="e-sg-motivo"></div></div>
+    <div class="span2"><p class="msg">Os valores da loja vêm preenchidos e podem ser alterados. Desmarque o que não deve ser rebaixado. Os marcados vão ao RP Info como pendência de estoque, igual ao Rebaixe; o RP Info exige validade de hoje em diante.</p><div class="err" id="e-sg-itens"></div></div>
+    <div class="span2"><div class="tbl-scroll" style="max-height:360px"><table class="tbl sg-tbl"><thead><tr><th style="width:36px"></th><th>Produto</th><th class="num">Estoque</th><th class="num" style="width:110px">Qtde a rebaixar</th><th style="width:150px">Validade</th><th class="num">Preço atual</th><th class="num">Sugerido</th><th class="num" style="width:110px">Novo preço</th><th class="num">Desconto</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="field span2"><label for="sg-resp">Resposta à loja (opcional)</label><input class="input" id="sg-resp" maxlength="500" autocomplete="off" placeholder="Aparece para a loja no celular"></div>
+    <div class="span2"><button class="btn btn-ghost" type="button" id="sg-recusar">Recusar a sugestão inteira</button></div>
+  </div>`;
+  openModal(`Sugestão de rebaixe nº ${s.id}`, body, 'Rebaixar', 'xl');
+  const its=s.itens||[];
+  const upd = n=>{
+    const i=its.find(x=>x.n===n), p=prodDe(i), atual=p?p.preco:i.precoAtual, on=$(`[data-sgc="${n}"]`).checked;
+    $(`[data-sgr="${n}"]`).classList.toggle('off', !on);
+    ['sgq','sgv','sgp'].forEach(k=>{ $(`[data-${k}="${n}"]`).disabled=!on; });
+    const v=parseNum($(`[data-sgp="${n}"]`).value), c=$(`[data-sgd="${n}"]`);
+    c.innerHTML = !on ? '<span class="muted">—</span>' : (isNaN(v)||v<=0) ? '<span class="below">Preço inválido</span>'
+      : `${((1-v/atual)*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}%` + (p && v<p.custoCompra?'<div class="below">abaixo do custo</div>':'');
+    const k=$$('[data-sgc]').filter(x=>x.checked).length;
+    $('#mSave').textContent = k ? `Rebaixar ${k} ${k===1?'produto':'produtos'}` : 'Recusar sugestão';
+  };
+  its.forEach(i=>upd(i.n));
+  $$('[data-sgc]').forEach(x=>x.addEventListener('change', ()=>upd(Number(x.dataset.sgc))));
+  $$('[data-sgp]').forEach(x=>x.addEventListener('input', ()=>upd(Number(x.dataset.sgp))));
+  $('#sg-recusar').addEventListener('click', ()=>{ $$('[data-sgc]').forEach(x=>{ x.checked=false; upd(Number(x.dataset.sgc)); }); $('#mForm').requestSubmit(); });
+  $('#mForm').addEventListener('submit', async e=>{
+    e.preventDefault();
+    const err={}, decisoes=[]; let erroItem='';
+    const mot=motivos.find(m=>m.id===$('#sg-motivo').value);
+    its.forEach(i=>{
+      const n=i.n, on=$(`[data-sgc="${n}"]`).checked, qi=$(`[data-sgq="${n}"]`), vi=$(`[data-sgv="${n}"]`), pi=$(`[data-sgp="${n}"]`);
+      [qi,vi,pi].forEach(x=>x.classList.remove('invalid')); $(`[data-sgqe="${n}"]`).textContent=''; $(`[data-sgve="${n}"]`).textContent='';
+      if(!on){ decisoes.push({n, rebaixar:false}); return; }
+      const p=prodDe(i), atual=p?p.preco:i.precoAtual;
+      const q=Math.round(parseNum(qi.value)*1000)/1000, v=Math.round(parseNum(pi.value)*100)/100, val=vi.value;
+      if(isNaN(q)||q<=0 || (p && !estOculto(p) && q>p.est)){ qi.classList.add('invalid'); $(`[data-sgqe="${n}"]`).textContent = p&&q>p.est?`até ${nf.format(p.est)}`:'informe'; erroItem=erroItem||`Quantidade inválida em "${i.desc}"${p&&q>p.est?`: o estoque é ${nf.format(p.est)} ${p.un}`:''}.`; }
+      if(!val || val<plus(0)){ vi.classList.add('invalid'); $(`[data-sgve="${n}"]`).textContent=val?'vencida':'informe'; erroItem=erroItem||`Validade inválida em "${i.desc}": o RP Info só aceita validade de hoje em diante.`; }
+      if(isNaN(v)||v<=0||v>=atual){ pi.classList.add('invalid'); erroItem=erroItem||`Preço inválido em "${i.desc}": o novo preço deve ser maior que zero e menor que o atual (${brl.format(atual)}).`; }
+      decisoes.push({n, rebaixar:true, q, preco:v, validade:val, precoAnt:atual, custo:p?p.custoCompra:0});
+    });
+    const nRb=decisoes.filter(d=>d.rebaixar).length;
+    if(nRb && !mot) err['sg-motivo']='Selecione o motivo da rebaixa.';
+    if(erroItem) err['sg-itens']=erroItem;
+    if(Object.keys(err).length){ showErrors(err); return; }
+    /* confirm nativo: o confirmDialog usa o mesmo painel e fecharia este formulário. */
+    if(!nRb && !confirm(`Recusar a sugestão nº ${s.id}? Nenhum produto será rebaixado e a loja verá a sugestão como não rebaixada.`)) return;
+    const b=$('#mSave'); b.disabled=true; b.textContent = nRb ? 'Enviando ao RP Info…' : 'Gravando…';
+    let resp;
+    try{ resp = await ERP.post(`/api/pc/sugestoes/${s.id}/resolver`, {usuario:state.user?state.user.usuario:'', motivo:mot?mot.nome:'', resposta:$('#sg-resp').value.trim(), itens:decisoes}); }
+    catch(ex){ showErrors({'sg-itens':'Não foi gravado: '+ex.message}); b.disabled=false; upd(its[0].n); return; }
+    const {status, dados}=resp;
+    if(dados.sugestao){ const k=state.sugestoes.findIndex(x=>x.id===dados.sugestao.id); if(k>=0) state.sugestoes[k]=dados.sugestao; }
+    atualizarSugCnt();
+    if(status===409){ closeModal(); toast(dados.erro); abrirPainelSugestoes(); return; }
+    const r=dados.rebaixe;
+    if(r){
+      rebaixesUpsert(r);
+      decisoes.filter(d=>d.rebaixar).forEach(d=>{
+        const i=its.find(x=>x.n===d.n), p=prodDe(i);
+        if(p) p.rebaixa={q:d.q, preco:d.preco, motivo:mot.nome, data:plus(0)};
+        addMov(i.cod,'Rebaixa',d.q,p?p.est:0,`Rebaixa nº ${r.id} (sugestão nº ${s.id} da loja) — ${mot.nome}: ${nf.format(d.q)} ${i.un} de ${brl.format(d.precoAnt)} por ${brl.format(d.preco)}`,mot.nome,s.unidade);
+      });
+    }
+    closeModal(); afterTaskChange(); renderMovimento();
+    if(r) toastRebaixe(r, `Sugestão nº ${s.id}: rebaixe nº ${r.id} com ${nRb} ${nRb===1?'produto':'produtos'}.`);
+    else toast(`Sugestão nº ${s.id} recusada.`);
+  });
+}
+
 function openBaixaForm(lista){
   const motivos = state.motivos.filter(m=>m.ativo && m.baixa!==false);
   const rows = lista.map(p=>`<tr style="cursor:default" data-bx="${p.cod}">
@@ -4565,6 +4717,7 @@ function openUserForm(existing){
         <label class="check"><input type="checkbox" id="u-mcons" ${(isEdit?u.mobileConsulta:true)?'checked':''}>Consulta de produtos</label>
         <label class="check"><input type="checkbox" id="u-maud" ${(isEdit?u.mobileAuditoria:true)?'checked':''}>Auditorias</label>
         <label class="check"><input type="checkbox" id="u-mmarc" ${u.podeMarcar?'checked':''}>Pode marcar produto para rebaixa</label>
+        <label class="check"><input type="checkbox" id="u-msug" ${(isEdit?u.mobileSugestao!==false:true)?'checked':''}>Sugestão de rebaixe</label>
       </div>
       <div class="msg">As operações desmarcadas aparecem bloqueadas na tela inicial do celular. Na consulta de produtos nenhum dado pode ser alterado; só a marcação para rebaixa, se liberada aqui.</div>
     </fieldset>
@@ -4574,7 +4727,7 @@ function openUserForm(existing){
   const updMops = ()=>{ const on=$('#u-mobile').checked; $$('#u-mops input').forEach(i=>{ i.disabled=!on; }); };
   $('#u-mobile').addEventListener('change', updMops); updMops();
   const permsMobile = ()=>({ mobile:$('#u-mobile').checked, ativo:$('#u-ativo').checked,
-    mobileConsulta:$('#u-mcons').checked, mobileAuditoria:$('#u-maud').checked, podeMarcar:$('#u-mmarc').checked });
+    mobileConsulta:$('#u-mcons').checked, mobileAuditoria:$('#u-maud').checked, podeMarcar:$('#u-mmarc').checked, mobileSugestao:$('#u-msug').checked });
   $('#u-perfil').addEventListener('change', e=>{ $('#u-perfil-m').textContent = PERFIS[e.target.value] || 'Escolha o que a pessoa poderá fazer no sistema.'; });
   $('#mForm').addEventListener('submit', async e=>{
     e.preventDefault();
