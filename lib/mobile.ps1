@@ -122,6 +122,66 @@ function Get-CacheLoja([string]$Cnpj) {
     return $c
 }
 
+# Auditoria aprovada com falta (contado < esperado): a diferenca foi baixada no Prazo Certo e o RP Info continua com
+# ela no estoque. Para a proxima sincronizacao nao trazer essas unidades de volta, o estoque do produto passa a ser
+# "estoque do RP Info - (estoque do RP Info na contagem - contado)", ate uma nova auditoria aprovada do produto.
+# A contagem com validade tambem vira os lotes do produto (p.contagem na versao web). So vale para itens aprovados
+# com a regra nova (baixaAud = true). Mesma regra de aplicarAuditoriasAprovadas() em index.html.
+$CacheAjustes = @{ rev = -1; porUn = @{} }
+function Get-AjustesAuditoria([string]$Un) {
+    $doc = Get-Auditorias
+    if ([int]$doc['rev'] -ne $script:CacheAjustes.rev) {
+        $porUn = @{}
+        foreach ($t in @($doc['tarefas'])) {
+            foreach ($i in @($t['produtos'])) {
+                if (-not $i -or -not $i['baixaAud'] -or -not $i['aprovadoEm'] -or $null -eq $i['auditado']) { continue }
+                $u = [string]$t['unidade']; if (-not $porUn.ContainsKey($u)) { $porUn[$u] = @{} }
+                $cod = [string]$i['cod']
+                $a = $porUn[$u][$cod]; if (-not $a) { $a = @{ ordem = ''; offset = 0; ordemVal = ''; data = ''; lotes = [object[]]::new(0) }; $porUn[$u][$cod] = $a }
+                $ordem = "$($i['aprovadoEm'])|$(([int]$t['id']).ToString('D9'))"
+                # Baixa: a ultima aprovacao do produto. Lotes: a ultima aprovacao com validade contada.
+                if ($ordem -gt $a.ordem) {
+                    $erp = $i['estoqueErpNaContagem']; if ($null -eq $erp) { $erp = $i['estoqueNaContagem'] }
+                    $a.ordem = $ordem; $a.offset = [math]::Max(0, [double]$erp - [double]$i['auditado'])
+                }
+                $lotes = [System.Collections.ArrayList]::new()
+                foreach ($l in @($i['lanc'])) { if ($l -and [string]$l['v']) { [void]$lotes.Add(@{ v = [string]$l['v']; q = [double]$l['q'] }) } }
+                if ($lotes.Count -and $ordem -gt $a.ordemVal) { $a.ordemVal = $ordem; $a.data = [string]$i['aprovadoEm']; $a.lotes = $lotes.ToArray() }
+            }
+        }
+        $script:CacheAjustes = @{ rev = [int]$doc['rev']; porUn = $porUn }
+    }
+    $r = $script:CacheAjustes.porUn[$Un]; if (-not $r) { $r = @{} }
+    return $r
+}
+
+# Estoque do produto no Prazo Certo: o do RP Info menos a falta da ultima auditoria aprovada.
+function Get-EstoquePc($p, $Ajustes) {
+    $a = $Ajustes[[string]$p['cod']]
+    $e = [double]$p['est']
+    if ($a -and $a.offset -gt 0) { return [math]::Max(0, [math]::Round($e - $a.offset, 3)) }
+    return $e
+}
+
+# Menor validade com saldo (FEFO), como nearestDate() da versao web: lotes da ultima contagem aprovada e recebimentos
+# do RP Info (ultima e penultima compra com validade) feitos depois dela, conforme a Origem da validade.
+function Get-MenorValidade($p, $Cache, $Ajustes, [string]$Origem) {
+    $cod = [string]$p['cod']
+    $a = $Ajustes[$cod]
+    $c = if ($Origem -ne 'erp' -and $a -and $a.lotes.Count) { $a } else { $null }
+    $lotes = [System.Collections.ArrayList]::new()
+    if ($c) { foreach ($l in $c.lotes) { [void]$lotes.Add(@{ v = $l.v; q = $l.q }) } }
+    if ($Origem -ne 'prazocerto') {
+        foreach ($x in @($Cache.val[$cod])) { if ($x -and [string]$x[1] -and (-not $c -or [string]$x[2] -gt $c.data)) { [void]$lotes.Add(@{ v = [string]$x[1]; q = [double]$x[0] }) } }
+    }
+    if (-not $lotes.Count) { return '' }
+    $ord = @($lotes | Sort-Object { $_.v })
+    $total = 0; foreach ($l in $ord) { $total += $l.q }
+    $consumir = [math]::Max(0, $total - [math]::Max(0, (Get-EstoquePc $p $Ajustes)))
+    foreach ($l in $ord) { $b = [math]::Min($l.q, $consumir); $consumir -= $b; if ($l.q - $b -gt 0) { return [string]$l.v } }
+    return [string]$ord[0].v
+}
+
 function Get-UnProduto($p) {
     switch ([string]$p['bal']) { 'P' { return 'KG' } 'U' { return 'UN' } }
     $e = ([string]$p['emb']).Trim(); if ($e) { return $e } else { return 'UN' }
@@ -141,22 +201,33 @@ function Get-CodsEmAuditoria([string]$Un) {
     return $set
 }
 
-function ConvertTo-ProdutoMobile($p, $Cache, [string]$Un, $Ocultos, $Marc) {
+# Dados do produto que o cadastro de usuario libera (Visualizacao de produtos). Usuario gravado antes das opcoes ve tudo.
+function Test-PodeVer($U, [string]$Campo) { if (@($U.Keys) -contains $Campo) { return [bool]$U[$Campo] } return $true }
+
+function ConvertTo-ProdutoMobile($p, $Cache, [string]$Un, $Ocultos, $Marc, $U, $Ajustes) {
     $cod = [string]$p['cod']
     $compras = [System.Collections.ArrayList]::new()
     $v = $Cache.val[$cod]
-    if ($v) { foreach ($x in @($v)) { [void]$compras.Add(@{ q = $x[0]; v = $x[1]; data = $x[2]; origem = 'rec' }) } }
-    if (-not $compras.Count -and $p['dtuc']) { [void]$compras.Add(@{ q = $p['quc']; v = $null; data = $p['dtuc']; origem = 'nf' }) }
+    if (Test-PodeVer $U 'verUltimasCompras') {
+        if ($v) { foreach ($x in @($v)) { if ($x) { [void]$compras.Add(@{ q = $x[0]; v = $x[1]; data = $x[2]; origem = 'rec' }) } } }
+        if (-not $compras.Count -and $p['dtuc']) { [void]$compras.Add(@{ q = $p['quc']; v = $null; data = $p['dtuc']; origem = 'nf' }) }
+    }
     $oculto = $Ocultos.ContainsKey($cod)
     $m = $Marc["$Un|$cod"]
     $marcado = if ($m) { [bool]$m['marcado'] } else { [string]$p['marc'] -eq 'S' }
-    return @{
+    $est = Get-EstoquePc $p $Ajustes
+    $r = @{
         cod = $cod; ean = [string]$p['ean']; desc = [string]$p['desc']; comp = [string]$p['comp']; marca = [string]$p['marca']
         un = (Get-UnProduto $p); emb = [string]$p['emb']; qemb = $p['qemb']; preco = $p['preco']
         oferta = ([string]$p['of'] -eq 'S'); vencOferta = [string]$p['ofv']
-        estoque = $(if ($oculto) { $null } else { $p['est'] }); emAuditoria = $oculto
+        estoque = $(if ($oculto) { $null } else { $est }); emAuditoria = $oculto
         compras = $compras.ToArray(); marcado = $marcado; controle = [bool]$v
     }
+    if (Test-PodeVer $U 'verPrecoCompra') { $r['precoCompra'] = [double]$p['pc'] }
+    if (Test-PodeVer $U 'verCustoCompra') { $r['custoCompra'] = [double]$p['custo'] }
+    if (Test-PodeVer $U 'verMargem') { $pr = [double]$p['preco']; $r['margem'] = $(if ($pr -gt 0) { [math]::Round(($pr - [double]$p['custo']) / $pr * 100, 1) } else { 0 }) }
+    if ((Test-PodeVer $U 'verValorEstoque') -and -not $oculto) { $r['valorEstoque'] = [math]::Round($est * [double]$p['preco'], 2) }
+    return $r
 }
 
 function Get-ResumoAuditoria($t, $Cache) {
@@ -214,7 +285,9 @@ function Add-LancamentosMobile($t, $Lancs, $U, $Cache) {
         }
         if ($null -eq $it['estoqueNaContagem']) {
             $p = if ($Cache) { $Cache.porCod[$cod] } else { $null }
-            $it['estoqueNaContagem'] = $(if ($p) { [double]$p['est'] } else { $q })
+            # Esperado = estoque do Prazo Certo; o do RP Info fica guardado para a regra da baixa (Get-AjustesAuditoria).
+            $it['estoqueNaContagem'] = $(if ($p) { Get-EstoquePc $p (Get-AjustesAuditoria ([string]$t['unidade'])) } else { $q })
+            $it['estoqueErpNaContagem'] = $(if ($p) { [double]$p['est'] } else { $q })
         }
         $it['lanc'] = $lanc.ToArray()
         $it['auditado'] = [math]::Round((@($lanc | ForEach-Object { [double]$_['q'] }) | Measure-Object -Sum).Sum, 3)
@@ -362,7 +435,8 @@ function Invoke-RotaMobile($Ctx, [string]$Caminho, [string]$Metodo) {
         }
         $ocultos = Get-CodsEmAuditoria $un
         $marc = Read-Doc 'marcacoes'; if (-not $marc) { $marc = @{} }
-        return Send-Json $Ctx 200 @{ produtos = (ConvertTo-Lista ($achados | ForEach-Object { ConvertTo-ProdutoMobile $_ $cache $un $ocultos $marc })) }
+        $ajustes = Get-AjustesAuditoria $un
+        return Send-Json $Ctx 200 @{ produtos = (ConvertTo-Lista ($achados | ForEach-Object { ConvertTo-ProdutoMobile $_ $cache $un $ocultos $marc $u $ajustes })) }
     }
 
     if ($Caminho -eq '/api/pc/m/sugestoes') { return Invoke-RotaSugestoesMobile $Ctx $Caminho $Metodo $u $acesso }
@@ -383,6 +457,55 @@ function Invoke-RotaMobile($Ctx, [string]$Caminho, [string]$Metodo) {
             Get-ResumoAuditoria $_ $(if ($loja) { Get-CacheLoja ([string]$loja['cnpj']) } else { $null })
         })
         return Send-Json $Ctx 200 @{ auditorias = $lista; agora = (Get-Date).ToString('yyyy-MM-dd HH:mm') }
+    }
+
+    # Nova auditoria pelo celular: produtos com estoque cuja menor validade cai no periodo informado.
+    #   GET  /api/pc/m/auditorias/previa?un=&de=&ate=      { total }
+    #   POST /api/pc/m/auditorias/nova { unidade, titulo, de, ate, prazo, pedirValidade } -> { auditoria }
+    if ($Caminho -eq '/api/pc/m/auditorias/previa' -or $Caminho -eq '/api/pc/m/auditorias/nova') {
+        if (-not $u['mobileAuditoria']) { return Send-Json $Ctx 403 @{ erro = 'Sem permissão para auditorias.' } }
+        $nova = $Caminho -eq '/api/pc/m/auditorias/nova'
+        if ($nova -and $Metodo -ne 'POST') { return Send-Json $Ctx 405 @{ erro = 'Metodo nao permitido' } }
+        $corpo = if ($nova) { Read-CorpoJson $Ctx } else { @{ unidade = [string]$q['un']; de = [string]$q['de']; ate = [string]$q['ate'] } }
+        $un = [string]$corpo['unidade']; $de = [string]$corpo['de']; $ate = [string]$corpo['ate']
+        if ($acesso -notcontains $un) { return Send-Json $Ctx 403 @{ erro = 'Sem acesso a esta loja.' } }
+        if (($de -and $de -notmatch '^\d{4}-\d{2}-\d{2}$') -or $ate -notmatch '^\d{4}-\d{2}-\d{2}$') { return Send-Json $Ctx 400 @{ erro = 'Informe o período de vencimento.' } }
+        if ($de -and $ate -lt $de) { return Send-Json $Ctx 400 @{ erro = 'A data final não pode ser anterior à inicial.' } }
+        $loja = Get-Unidade $un
+        $cache = if ($loja) { Get-CacheLoja ([string]$loja['cnpj']) } else { $null }
+        if (-not $cache) { return Send-Json $Ctx 404 @{ erro = 'Produtos desta loja ainda não sincronizados.' } }
+        $pref = Read-Doc 'config'; $origem = if ($pref -and $pref['origemValidade']) { [string]$pref['origemValidade'] } else { 'ambos' }
+        $ajustes = Get-AjustesAuditoria $un
+        $cods = [System.Collections.ArrayList]::new()
+        foreach ($p in $cache.lista) {
+            if (-not ((Get-EstoquePc $p $ajustes) -gt 0)) { continue }
+            $v = Get-MenorValidade $p $cache $ajustes $origem
+            if (-not $v -or ($de -and $v -lt $de) -or $v -gt $ate) { continue }
+            [void]$cods.Add([string]$p['cod'])
+        }
+        if (-not $nova) { return Send-Json $Ctx 200 @{ total = $cods.Count } }
+        if (-not $cods.Count) { return Send-Json $Ctx 400 @{ erro = 'Nenhum produto com estoque vence nesse período.' } }
+        if ($cods.Count -gt 1000) { return Send-Json $Ctx 400 @{ erro = "$($cods.Count) produtos vencem nesse período. Diminua o período para até 1000 produtos." } }
+        $prazo = [string]$corpo['prazo']; $hoje = (Get-Date).ToString('yyyy-MM-dd')
+        if ($prazo -notmatch '^\d{4}-\d{2}-\d{2}$' -or $prazo -lt $hoje) { return Send-Json $Ctx 400 @{ erro = 'O prazo não pode ser anterior a hoje.' } }
+        $titulo = ([string]$corpo['titulo']).Trim(); if ($titulo.Length -lt 3) { return Send-Json $Ctx 400 @{ erro = 'Informe o título da auditoria.' } }
+        if ($titulo.Length -gt 80) { $titulo = $titulo.Substring(0, 80) }
+        $doc = Get-Auditorias
+        $lista = [System.Collections.ArrayList]::new(); foreach ($x in @($doc['tarefas'])) { if ($x) { [void]$lista.Add($x) } }
+        $id = 1; foreach ($x in $lista) { if ([int]$x['id'] -ge $id) { $id = [int]$x['id'] + 1 } }
+        $itens = [System.Collections.ArrayList]::new()
+        foreach ($c in $cods) { [void]$itens.Add(@{ cod = $c; status = 'Pendente'; auditado = $null; estoqueNaContagem = $null; validade = $null; lanc = [object[]]::new(0); aprovadoEm = $null }) }
+        $agora = (Get-Date).ToString('yyyy-MM-dd HH:mm')
+        $t = @{
+            id = $id; titulo = $titulo; unidade = $un; responsavel = [string]$u['usuario']; criadaEm = $hoje; prazo = $prazo; horaCorte = $null
+            status = $ST_CONTAGEM; aceitaEm = $agora; aceitaPor = [string]$u['usuario']
+            acumular = $false; pedirValidade = [bool]$corpo['pedirValidade']; produtos = $itens.ToArray(); origemExcluidos = $null
+            origem = 'mobile'; vencimentoDe = $de; vencimentoAte = $ate
+        }
+        $lista.Insert(0, $t)
+        $doc['tarefas'] = $lista.ToArray()
+        Save-Auditorias $doc
+        return Send-Json $Ctx 200 @{ auditoria = (Get-ResumoAuditoria $t $cache).PSObject.BaseObject }
     }
 
     if ($Caminho -match '^/api/pc/m/auditorias/(\d+)/(aceitar|sincronizar)$' -and $Metodo -eq 'POST') {

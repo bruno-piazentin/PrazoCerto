@@ -44,7 +44,8 @@ A sincronização (botão no topo ou tela Sincronização) importa do RP Info os
 | Departamentos / Grupos | `GET /v1.1/departamentos`, `GET /v1.1/grupos` | Nomeiam departamento e grupo dos produtos |
 | Fornecedores | `GET /v1.5/fornecedor/listaFornecedores/lastid/{lastId}` | Paginado |
 | Cidades | `GET /v1.2/cidades/{lastID}` | Paginado; não traz CEP |
-| Produtos e estoque | `GET /v3.2/produtounidade/listaprodutos/{lastID}/unidade/{CNPJ}/detalhado` | Por loja, só ativos |
+| Produtos e estoque | `GET /v3.2/produtounidade/listaprodutos/{lastID}/unidade/{CNPJ}/detalhado` | Por loja, só ativos. Pula os departamentos marcados em Configurações > "Departamentos não importados" |
+| Embalagem de venda | `GET /v2.0/produto/listaprodutos/{lastCodigo}` | Tabela PRODUTOS (campo `embalagem`/`quantidadeEmbalagem`, ex.: UN). A embalagem da PRODUN (`TipoEmbalagem`, ex.: CX 12) é a de compra e só é usada se o produto não vier na PRODUTOS; fica guardada em `embc`/`qembc` |
 | Marcas | `GET /v1.0/produto/marcas` | Não existe no RP Info 5.0.3.029: montadas a partir dos produtos |
 | Validades | `GET /v1.0/recmerc/{lastId}?hasValidade=true&unidade={codigo}` | Recebimentos dos últimos `prazoCerto.mesesValidade` meses; define última e penúltima compra |
 
@@ -62,6 +63,7 @@ Vencimentos por lote:
 - ao concluir (processar) a auditoria, as contagens são aprovadas: o estoque do produto passa a ser o total contado (movimento "Ajuste"), as de produtos com validade substituem os lotes anteriores do produto, e todas entram no histórico de divergências. O lançamento em si não mexe no estoque.
 - contagem às cegas no celular: a auditoria não mostra QTDE esperada nem divergência, e produto em auditoria aberta da loja não mostra estoque, valor em estoque nem saldos de lote em nenhuma tela do celular (lista, detalhe, tela inicial, baixa, rebaixa, movimentos). Após o processamento o estoque volta a aparecer. Reaberta e lançada de novo, a contagem precisa de nova aprovação e substitui a anterior no relatório;
 - o saldo de cada lote é estimado por FEFO: a queda do estoque após a aprovação baixa primeiro o lote que vence antes; estoque acima dos lotes fica como "sem validade identificada". Recebimentos do ERP posteriores à contagem entram como lotes novos;
+- **falta na auditoria**: ao aprovar um item contado abaixo do esperado, a diferença é baixada sozinha como **Perda** (motivo "Divergência de auditoria"). Ex.: esperado 50 para 17/12/2026, auditado 20 → baixa de 30. Nas sincronizações seguintes o produto continua com o estoque contado: o Prazo Certo desconta do estoque do RP Info a diferença da última aprovação (`estoqueErpNaContagem − auditado`) e mantém as validades/lotes contados. A tela mostra "RP Info X · −Y auditoria nº N". O ajuste vale até a próxima auditoria aprovada do produto e só para aprovações feitas a partir desta versão (itens com `baixaAud`). Sobra na aprovação gera movimento "Ajuste" positivo. A mesma regra é aplicada no servidor (`Get-AjustesAuditoria` em `lib/mobile.ps1`) e na web (`aplicarAuditoriasAprovadas`);
 - o relatório "Divergências" (tela Auditorias) lista sobras e faltas com totais em R$, valorizadas pelo preço definido em Configurações (preço de compra, custo de compra ou preço de venda), gravado no dia da aprovação. Exporta CSV.
 
 ## Prazo Certo mobile
@@ -80,6 +82,7 @@ Pela rede só respondem o app mobile e as rotas dele (`/api/pc/login`, `/api/pc/
 O que o app faz:
 - login com o usuário do Prazo Certo (precisa de "Acesso à versão mobile"); as operações seguem as permissões do cadastro de usuário (consulta de produtos, auditorias, marcar para rebaixa);
 - **Consulta de produtos**: escolhe a loja, pesquisa por código (câmera ou digitação; código de barras primeiro, depois código interno) ou descrição; somente leitura, exceto "Marcar para rebaixa" se liberado;
+- **Nova auditoria** (botão na tela Auditorias): escolhe a loja e o período de vencimento (Vencidos, Hoje, Até 7/15/30 dias ou datas De/Até), mostra quantos produtos com estoque vencem nele (máximo 1000), e cria a auditoria já em "Contagem" com título, prazo e "Pedir validade e lote". A validade considerada é a menor com saldo, pela mesma "Origem da validade" da web. Rotas `GET /api/pc/m/auditorias/previa` e `POST /api/pc/m/auditorias/nova`;
 - **Auditorias**: lista as auditorias abertas do usuário; ao abrir uma "Aguardando contagem" pede o aceite (vira "Contagem"); lança quantidade, validade e lote conforme a regra da auditoria, guardando no aparelho até **Sincronizar**; depois mostra o ✓ verde. Respeita o horário de corte e não mostra a quantidade esperada;
 - **Configuração da conexão** (menu): servidores cadastrados, servidor ativo, teste de conexão com tempo limite, exportar/importar (sem senhas).
 
@@ -87,7 +90,23 @@ Câmera: leitura ao vivo exige HTTPS (ou o próprio PC). Pela rede local em HTTP
 
 Compartilhado entre web e celular, em `dados/` (JSON, até a etapa do banco): `pc_usuarios.json` (senhas com hash PBKDF2), `pc_auditorias.json` (com revisão: se o celular gravou antes, a web recarrega) e `pc_marcacoes.json`.
 
-Ainda locais (sem banco de dados): motivos, movimentos, o histórico de contagens aprovadas e os lotes/estoque ajustados ao processar auditorias. Os envios de marcação e auditoria ao RP Info só são registrados na tela, sem gravar nada no ERP.
+### Perfis e permissões de usuário
+
+| Perfil | Telas |
+|---|---|
+| Comercial | Dashboard, Produtos, Movimento, Relatórios, Auditoria, Fornecedores |
+| Reposição | Dashboard, Produtos, Movimento, Auditoria |
+
+(Somam-se aos perfis já existentes, como Administrador e Gerente.)
+
+- **Visualização de produtos**: com acesso a Produtos (web) ou à consulta do celular, o cadastro libera as caixas Preço Compra, Custo Compra, Margem, Valor em Estoque e Dados das últimas compras (`verPrecoCompra`, `verCustoCompra`, `verMargem`, `verValorEstoque`, `verUltimasCompras`). Usuários antigos ficam com todas marcadas. No celular o servidor não envia o dado bloqueado. Na web ele só é escondido nas telas e na Val; o navegador ainda recebe os valores.
+- **Alterar preço de venda na sugestão** (`alterarPrecoSugestao`): desmarcado, o celular usa o preço de venda atual sem permitir alteração (o servidor confere) e a web mostra a sugestão como "sem sugestão", para o escritório definir o novo preço.
+
+Motivos de rebaixe incluídos: **Ponta de Estoque** e **Saldão**.
+
+Tela Movimento: filtros por Loja, Departamento, Grupo e Marca. Tela inicial: o card **Salvos** abre a lista dos produtos com rebaixe no mês (com atalho para o relatório).
+
+Ainda locais (sem banco de dados): motivos. Movimentos ficam em `pc_movimentos.json`, e o estoque e os lotes ajustados por auditoria são recalculados a partir de `pc_auditorias.json`. Os envios de marcação e auditoria ao RP Info só são registrados na tela, sem gravar nada no ERP.
 
 ## Rebaixe → pendência de estoque no RP Info
 

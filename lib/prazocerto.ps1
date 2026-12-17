@@ -148,6 +148,25 @@ try {
     }
 
     if ($sel -contains 'produtos') {
+        # Departamentos marcados em Configuracoes como "nao importar" (dados\pc_config.json, depsExcluidos).
+        $script:depsFora = New-Object 'System.Collections.Generic.HashSet[string]'
+        $pref = Read-Pc 'config'
+        if ($pref -and $pref['depsExcluidos']) { foreach ($d in @($pref['depsExcluidos'])) { if ([string]$d) { [void]$script:depsFora.Add(([string]$d).Trim()) } } }
+
+        # Embalagem de venda: campo EMB da tabela PRODUTOS (/v2.0/produto/listaprodutos). O TipoEmbalagem da
+        # listagem por unidade vem da PRODUN (embalagem de compra, ex.: CX com 12) e fazia produto unitario
+        # aparecer em caixa. Se a rota falhar, fica a embalagem da PRODUN, como antes.
+        Invoke-Etapa 'Embalagens (tabela de produtos)' $false {
+            $script:embProd = [System.Collections.Generic.Dictionary[string,object]]::new()
+            Invoke-Paginado '/v2.0/produto/listaprodutos/{0}' 'produtos' 'codigo' {
+                param($p)
+                $e = ([string]$p['embalagem']).Trim()
+                if ($e) { $script:embProd[[string]$p['codigo']] = [object[]]@($e, $p['quantidadeEmbalagem']) }
+                if ($script:embProd.Count % 2000 -eq 0) { $Estado.detalhe = "$($script:embProd.Count) embalagens" }
+            }
+        }
+        if (-not $script:embProd) { $script:embProd = [System.Collections.Generic.Dictionary[string,object]]::new() }
+
         Invoke-Etapa 'Produtos e estoque' $true {
             Get-UnidadesErp
             $script:marcasProdutos = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
@@ -157,12 +176,17 @@ try {
                 Invoke-Paginado ('/v3.2/produtounidade/listaprodutos/{0}/unidade/' + $u.cnpj + '/detalhado') 'produtos' 'Codigo' {
                     param($p)
                     if (-not $p['Ativo']) { return }
+                    if ($script:depsFora.Count -and $script:depsFora.Contains(([string]$p['CodigoDepartamento']).Trim())) { return }
                     $marca = [string]$p['Marca']
                     if ($marca) { [void]$script:marcasProdutos.Add($marca.Trim()) }
+                    $embc = [string]$p['TipoEmbalagem']; $qembc = $p['QuantidadeEmbalagem']
+                    $emb = $embc; $qemb = $qembc
+                    $ep = $null
+                    if ($script:embProd.TryGetValue([string]$p['Codigo'], [ref]$ep)) { $emb = [string]$ep[0]; if ($ep[1]) { $qemb = $ep[1] } }
                     $script:lista.Add(@{
                         cod = [string]$p['Codigo']; ean = [string]$p['CodigoBarras']; desc = [string]$p['Descricao']; comp = [string]$p['Complemento']
                         marca = $marca; grupo = [string]$p['Grupo']; dep = [string]$p['CodigoDepartamento']
-                        emb = [string]$p['TipoEmbalagem']; qemb = $p['QuantidadeEmbalagem']; bal = [string]$p['Balanca']
+                        emb = $emb; qemb = $qemb; embc = $embc; qembc = $qembc; bal = [string]$p['Balanca']
                         est = $p['Estoque1']; preco = $p['Preco']; pc = $p['PrUltComp']; custo = $p['CustoCompra']
                         of = [string]$p['Oferta']; ofv = [string](ConvertTo-Iso ([string]$p['DataOferta'])); marc = [string]$p['Marcado']; forn = [string]$p['UltForn']
                         # Ultima compra pelo faturamento (nota fiscal): usada quando nao ha recebimento (recmerc) com validade.

@@ -112,6 +112,11 @@ main{flex:1;padding:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom))
 .toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));background:#14213d;color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;box-shadow:var(--shadow);z-index:50}
 .foot{position:sticky;bottom:0;background:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:12px;border-top:1px solid var(--line)}
 .foot .btn{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--surface);cursor:pointer;font-size:15px}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){background:var(--brand);border-color:var(--brand);color:#fff}
+.chips label:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:2px}
 .scan{position:fixed;inset:0;background:#000;z-index:40;display:flex;flex-direction:column}
 .scan video{flex:1;width:100%;object-fit:cover}
 .scan .bar{padding:16px;display:flex;gap:12px;justify-content:space-between;align-items:center;color:#fff}
@@ -311,7 +316,35 @@ body{font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
   <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar aria-label="Voltar"></button><h1>Auditorias de Estoque</h1><button class="ibtn plain" type="button" id="aRef" aria-label="Atualizar auditorias"></button></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" id="tabTodos" aria-selected="true">Todos</button><button type="button" role="tab" id="tabPend" aria-selected="false">Pendentes</button></div></header>
   <main id="aLista"></main>
-  <div class="foot"><button class="btn ghost" type="button" id="aImp"></button></div>
+  <div class="foot"><button class="btn ghost" type="button" id="aImp"></button><button class="btn" type="button" id="aNova"></button></div>
+</section>
+
+<!-- Nova auditoria (produtos com estoque que vencem num período) -->
+<section class="scr" id="sNovaAud" hidden>
+  <header class="top"><div class="top-row"><button class="ibtn plain" type="button" data-voltar="aud" aria-label="Voltar para as auditorias"></button><h1>Nova auditoria</h1><span style="width:48px"></span></div></header>
+  <main>
+    <form id="fNova" class="card" novalidate>
+      <div class="field"><label for="nLoja">Loja</label><select id="nLoja"></select></div>
+      <div class="field"><span class="lbl" id="nPerL">Produtos que vencem</span>
+        <div class="chips" role="radiogroup" aria-labelledby="nPerL">
+          <label><input type="radio" name="nPer" value="venc"> Vencidos</label>
+          <label><input type="radio" name="nPer" value="0"> Hoje</label>
+          <label><input type="radio" name="nPer" value="7" checked> Até 7 dias</label>
+          <label><input type="radio" name="nPer" value="15"> Até 15 dias</label>
+          <label><input type="radio" name="nPer" value="30"> Até 30 dias</label>
+          <label><input type="radio" name="nPer" value="pers"> Escolher datas</label>
+        </div></div>
+      <div class="row">
+        <div class="field" style="flex:1"><label for="nDe">De</label><input type="date" id="nDe"></div>
+        <div class="field" style="flex:1"><label for="nAte">Até</label><input type="date" id="nAte"></div>
+      </div>
+      <div class="alert" id="nPrevia" role="status" aria-live="polite"></div>
+      <div class="field"><label for="nTit">Título</label><input id="nTit" maxlength="80" autocomplete="off"></div>
+      <div class="field"><label for="nPrazo">Prazo para contar</label><input type="date" id="nPrazo"></div>
+      <label class="switch"><span>Pedir validade e lote</span><input type="checkbox" id="nVal" checked></label>
+    </form>
+  </main>
+  <div class="foot"><button class="btn" type="submit" form="fNova" id="nCriar">Criar e começar a contar</button></div>
 </section>
 
 <!-- Lançamento -->
@@ -550,6 +583,8 @@ const OPS = [
 ];
 /* Usuário gravado antes da Sugestão Rebaixe não tem o campo: vale pelo acesso ao celular (igual ao servidor). */
 const podeOp = o => o.perm==='mobileSugestao' && S.user[o.perm]===undefined ? !!S.user.mobile : !!S.user[o.perm];
+/* "Alterar preço de venda na sugestão" (cadastro de usuário). Usuário gravado antes da opção continua alterando. */
+const podeAlterarPreco = () => S.user.alterarPrecoSugestao!==false;
 function iniciar(){
   lerLocal();
   $('#hNome').textContent = S.user.nome; $('#hCod').textContent = S.user.cod + ' · ' + S.user.perfil;
@@ -662,8 +697,12 @@ function mostrarProduto(p, un){
       <div><span class="k">Estoque</span><span class="v">${p.emAuditoria?'<span class="msg">Em auditoria</span>':nf.format(p.estoque)+' '+esc(p.un)}</span></div>
       <div><span class="k">Preço de venda</span><span class="v">${brl.format(p.preco)}</span></div>
       <div><span class="k">Oferta</span><span class="v">${of?'Sim'+(p.vencOferta?' até '+fmtDate(p.vencOferta):''):'Não'}</span></div>
+      ${p.precoCompra!=null?`<div><span class="k">Preço de compra</span><span class="v">${brl.format(p.precoCompra)}</span></div>`:''}
+      ${p.custoCompra!=null?`<div><span class="k">Custo de compra</span><span class="v">${brl.format(p.custoCompra)}</span></div>`:''}
+      ${p.margem!=null?`<div><span class="k">Margem</span><span class="v">${nf.format(p.margem)} %</span></div>`:''}
+      ${p.valorEstoque!=null?`<div><span class="k">Valor em estoque</span><span class="v">${brl.format(p.valorEstoque)}</span></div>`:''}
     </div>
-    ${compras?`<ul class="list" style="margin-top:12px">${compras}</ul>`:'<p class="msg" style="margin-top:12px">Sem compras registradas no RP Info.</p>'}
+    ${S.user.verUltimasCompras===false ? '' : compras?`<ul class="list" style="margin-top:12px">${compras}</ul>`:'<p class="msg" style="margin-top:12px">Sem compras registradas no RP Info.</p>'}
     ${S.user.podeMarcar?`<label class="switch" style="border-top:1px solid var(--line);margin-top:8px"><span><b>Marcar para rebaixa</b><br><span class="msg">Entra no filtro "Marcados" da Rebaixa na versão web.</span></span><input type="checkbox" role="switch" id="cMarc"${p.marcado?' checked':''}></label>`
       : `<p class="msg" style="margin-top:8px">${p.marcado?'Produto marcado para rebaixa.':'Consulta somente leitura.'}</p>`}
   </div>${S.cons.length>1?'<button class="btn ghost block" type="button" id="cVoltarLista">Voltar à lista</button>':''}`;
@@ -693,6 +732,67 @@ async function importar(silencioso){
 }
 $('#aRef').addEventListener('click', ()=>importar(false));
 $('#aImp').addEventListener('click', ()=>importar(false));
+
+/* ===== Nova auditoria: importa os produtos com estoque que vencem no período ===== */
+$('#aNova').innerHTML = `${ICO.mais} Nova auditoria`;
+const somaDias = (iso,n) => { const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+function abrirNovaAud(){
+  const un = S.unidades.length ? S.unidades : [{cod:S.user.unidade, nome:''}];
+  $('#nLoja').innerHTML = un.map(u=>`<option value="${esc(u.cod)}">${esc(u.cod)}${u.nome?' — '+esc(u.nome):''}</option>`).join('');
+  if(un.some(u=>u.cod===S.user.unidade)) $('#nLoja').value = S.user.unidade;
+  $('[name="nPer"][value="7"]').checked = true; $('#nPrazo').value = hoje(); $('#nPrazo').min = hoje(); $('#nVal').checked = true;
+  S.novaTitAuto = true; periodoNova(); tela('sNovaAud');
+}
+function periodoNova(){
+  const per = $('[name="nPer"]:checked').value, h = hoje(), pers = per==='pers';
+  $('#nDe').disabled = $('#nAte').disabled = !pers;
+  if(!pers){
+    if(per==='venc'){ $('#nDe').value=''; $('#nAte').value=somaDias(h,-1); }
+    else { $('#nDe').value=h; $('#nAte').value=somaDias(h,Number(per)); }
+  } else if(!$('#nAte').value) $('#nAte').value = somaDias(h,7);
+  tituloNova(); previaNova();
+}
+function tituloNova(){
+  if(!S.novaTitAuto) return;
+  const de=$('#nDe').value, ate=$('#nAte').value, per=$('[name="nPer"]:checked').value;
+  $('#nTit').value = per==='venc' ? 'Vencidos' : !ate ? 'Vencimentos' : !de ? `Vencimentos até ${fmtDate(ate)}` : de===ate ? `Vencimentos em ${fmtDate(ate)}` : `Vencimentos de ${fmtDate(de)} a ${fmtDate(ate)}`;
+}
+let previaT=null, previaSeq=0;
+function previaNova(){
+  clearTimeout(previaT);
+  const el=$('#nPrevia'), un=$('#nLoja').value, de=$('#nDe').value, ate=$('#nAte').value, seq=++previaSeq;
+  if(!ate){ el.className='alert warn'; el.textContent='Informe a data final do vencimento.'; return; }
+  if(de && ate<de){ el.className='alert bad'; el.textContent='A data final não pode ser anterior à inicial.'; return; }
+  el.className='alert'; el.textContent='Contando produtos…';
+  previaT=setTimeout(async ()=>{
+    try{
+      const d=await api('GET',`/api/pc/m/auditorias/previa?un=${encodeURIComponent(un)}&de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`);
+      if(seq!==previaSeq) return;
+      el.className = 'alert '+(!d.total||d.total>1000?'warn':'ok');
+      el.textContent = !d.total ? 'Nenhum produto com estoque vence nesse período.' : d.total>1000 ? `${d.total} produtos: diminua o período (máximo 1000).` : `${d.total} ${d.total===1?'produto será importado':'produtos serão importados'} para a contagem.`;
+    }catch(err){ if(seq===previaSeq){ el.className='alert bad'; el.textContent=err.message; } }
+  }, 300);
+}
+$('#aNova').addEventListener('click', abrirNovaAud);
+$$('[name="nPer"]').forEach(r=>r.addEventListener('change', periodoNova));
+['#nDe','#nAte'].forEach(s=>$(s).addEventListener('change', ()=>{ tituloNova(); previaNova(); }));
+$('#nLoja').addEventListener('change', previaNova);
+$('#nTit').addEventListener('input', ()=>{ S.novaTitAuto = !$('#nTit').value.trim(); });
+$('#fNova').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const corpo={ unidade:$('#nLoja').value, de:$('#nDe').value, ate:$('#nAte').value, titulo:$('#nTit').value.trim(), prazo:$('#nPrazo').value, pedirValidade:$('#nVal').checked };
+  if(!corpo.ate){ toast('Informe a data final do vencimento.'); $('#nAte').focus(); return; }
+  if(corpo.titulo.length<3){ toast('Informe o título da auditoria.'); $('#nTit').focus(); return; }
+  if(!corpo.prazo || corpo.prazo<hoje()){ toast('O prazo não pode ser anterior a hoje.'); $('#nPrazo').focus(); return; }
+  const b=$('#nCriar'); b.disabled=true; b.textContent='Criando…';
+  try{
+    const d=await api('POST','/api/pc/m/auditorias/nova', corpo);
+    local.auditorias.unshift(d.auditoria); gravarLocal();
+    toast(`Auditoria criada com ${d.auditoria.totalItens} ${d.auditoria.totalItens===1?'produto':'produtos'}.`);
+    abrirLancamento(d.auditoria);
+  }catch(err){ toast('Não foi possível criar: '+err.message); }
+  finally{ b.disabled=false; b.textContent='Criar e começar a contar'; }
+});
 $('#tabTodos').addEventListener('click', ()=>{ S.tab='todos'; renderAuds(); });
 $('#tabPend').addEventListener('click', ()=>{ S.tab='pend'; renderAuds(); });
 function renderAuds(){
@@ -888,7 +988,7 @@ function renderEditorSug(){
   $('#eResumo').textContent = qtdProd(n);
   $('#eLista').innerHTML = n ? s.itens.map((it,i)=>`<li><div class="grow"><div class="pname">${esc(it.desc)}</div>
       <div class="msg">${nf.format(it.q)} ${esc(it.un)} · val. ${fmtDate(it.validade)}${it.lote?' · lote '+esc(it.lote):''}</div>
-      <div class="msg">De ${brl.format(it.precoAtual)} por <b>${brl.format(it.preco)}</b> (−${Math.round((1-it.preco/it.precoAtual)*100)}%)</div></div>
+      <div class="msg">${it.semPreco?`Preço atual ${brl.format(it.precoAtual)} · novo preço definido pelo escritório`:`De ${brl.format(it.precoAtual)} por <b>${brl.format(it.preco)}</b> (−${Math.round((1-it.preco/it.precoAtual)*100)}%)`}</div></div>
       <button type="button" class="x" data-del="${i}" aria-label="Remover ${esc(it.desc)}">${ICO.x}</button></li>`).join('')
     : '<li class="msg">Nenhum produto ainda. Selecione a loja e leia ou digite o código.</li>';
   $('#eEnviar').disabled = !n;
@@ -915,9 +1015,14 @@ function escolherSug(p){
   $('#eProd').innerHTML=`<b>${esc(p.desc)}</b><br>Cód. ${esc(p.cod)} · ${esc(p.un)}${p.emAuditoria?'':' · estoque '+nf.format(p.estoque||0)+' '+esc(p.un)}`;
   /* Validade sugerida: a compra que vence primeiro de hoje em diante. */
   const vals=(p.compras||[]).map(c=>c.v).filter(v=>v && v>=hoje()).sort();
-  $('#eQ').value=''; $('#eV').value=vals[0]||''; $('#eL').value=''; $('#eP').value='';
+  $('#eQ').value=''; $('#eV').value=vals[0]||''; $('#eL').value='';
   $('#eVM').textContent = vals[0] ? 'Preenchida com a validade da última compra. Confira na embalagem.' : '';
-  $('#ePM').textContent = `Preço atual: ${brl.format(p.preco)}. O valor sugerido precisa ser menor.`;
+  /* Sem "Alterar preço de venda na sugestão": vem o preço de venda atual, sem edição; o escritório define o novo preço. */
+  const fixo = !podeAlterarPreco();
+  $('#eP').value = fixo ? String(Number(p.preco||0).toFixed(2)).replace('.',',') : '';
+  $('#eP').readOnly = fixo; $('#eP').setAttribute('aria-readonly', String(fixo));
+  $('#ePM').textContent = fixo ? `Preço de venda atual. Seu usuário não altera o preço na sugestão: o novo preço é definido por quem analisar a sugestão.`
+    : `Preço atual: ${brl.format(p.preco)}. O valor sugerido precisa ser menor.`;
   ['eQ','eV','eP'].forEach(i=>{ $('#'+i).classList.remove('invalid'); $('#'+i+'E').textContent=''; });
   $('#fEItem').hidden=false; $('#eQ').focus();
 }
@@ -931,14 +1036,15 @@ $('#fEItem').addEventListener('submit', e=>{
   if($('#eQ').value.trim()==='' || isNaN(q) || q<=0) return bad('eQ','Informe a quantidade a rebaixar.');
   if(!v) return bad('eV','Informe a validade.');
   if(v<hoje()) return bad('eV','Validade vencida: o rebaixe só vale de hoje em diante.');
-  if($('#eP').value.trim()==='' || isNaN(pr) || pr<=0) return bad('eP','Informe o valor sugerido para venda.');
-  if(p.preco>0 && pr>=p.preco) return bad('eP',`Precisa ser menor que o preço atual (${brl.format(p.preco)}).`);
-  const it={cod:p.cod, ean:p.ean, desc:p.desc, un:p.un, precoAtual:p.preco, q, validade:v, lote, preco:pr};
+  const fixo = !podeAlterarPreco();
+  if(!fixo && ($('#eP').value.trim()==='' || isNaN(pr) || pr<=0)) return bad('eP','Informe o valor sugerido para venda.');
+  if(!fixo && p.preco>0 && pr>=p.preco) return bad('eP',`Precisa ser menor que o preço atual (${brl.format(p.preco)}).`);
+  const it={cod:p.cod, ean:p.ean, desc:p.desc, un:p.un, precoAtual:p.preco, q, validade:v, lote, preco: fixo ? Math.round((p.preco||0)*100)/100 : pr, semPreco:fixo};
   const i=S.sug.itens.findIndex(x=>x.cod===it.cod && x.validade===it.validade && (x.lote||'').toUpperCase()===lote.toUpperCase());
   if(i>=0) S.sug.itens[i]=it; else S.sug.itens.unshift(it);
   gravarRascunho();
   if(navigator.vibrate) navigator.vibrate(40);
-  toast(i>=0 ? 'Produto atualizado na sugestão.' : `Adicionado: ${nf.format(q)} ${p.un} por ${brl.format(pr)}.`);
+  toast(i>=0 ? 'Produto atualizado na sugestão.' : fixo ? `Adicionado: ${nf.format(q)} ${p.un}.` : `Adicionado: ${nf.format(q)} ${p.un} por ${brl.format(pr)}.`);
   S.sugProd=null; $('#fEItem').hidden=true; $('#eCod').value=''; renderEditorSug(); $('#eCod').focus();
 });
 $('#eLista').addEventListener('click', e=>{
@@ -973,7 +1079,7 @@ function verSug(s){
       ${s.resolvidaEm?`<div class="msg">Respondida em ${fmtDate(s.resolvidaEm)} ${esc(String(s.resolvidaEm).slice(11,16))}</div>`:''}
       ${s.resposta?`<div class="alert ${s.status==='Recusada'?'warn':'ok'}" style="margin-top:10px">${esc(s.resposta)}</div>`:''}</div>
     <div class="card"><ul class="list">${its.map(it=>`<li><div class="grow"><div class="pname">${esc(it.desc)}</div>
-      <div class="msg">Sugerido: ${nf.format(it.q)} ${esc(it.un)} · val. ${fmtDate(it.validade)}${it.lote?' · lote '+esc(it.lote):''} · ${brl.format(it.precoSugerido)} (era ${brl.format(it.precoAtual)})</div>
+      <div class="msg">Sugerido: ${nf.format(it.q)} ${esc(it.un)} · val. ${fmtDate(it.validade)}${it.lote?' · lote '+esc(it.lote):''} · ${it.semPrecoSugerido?'preço definido pelo escritório':`${brl.format(it.precoSugerido)} (era ${brl.format(it.precoAtual)})`}</div>
       ${sit(it)}</div></li>`).join('')}</ul></div>`;
   tela('sSugVer');
 }

@@ -189,7 +189,7 @@ h1,h2,h3,p{margin:0}
 .pt-venda.oferta{background:var(--red-bg);color:var(--red)}
 .pt .of-tag{font-weight:600;font-size:11.5px;margin-top:1px}
 .vc-red{color:var(--red);font-weight:700}.vc-orange{color:var(--orange);font-weight:700}.vc-amber{color:var(--amber);font-weight:700}.vc-green{color:var(--green);font-weight:700}
-.dp-prices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);flex:none}
+.dp-prices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);flex:none}
 .pt{display:grid;gap:1px;padding:8px 14px;border-radius:10px;border:1px solid transparent}
 .pt .k{font-size:12px;font-weight:600}
 .pt .v{font-family:var(--font-display);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -198,7 +198,8 @@ h1,h2,h3,p{margin:0}
 .pt-custo{background:var(--orange-bg);color:var(--orange)}
 .pt-margem{background:var(--green-bg);color:var(--green)}
 .pt-margem.neg{background:var(--red-bg);color:var(--red)}
-.app[data-compact="1"] .dp-prices{grid-template-columns:1fr 1fr;padding:10px 12px;gap:8px}
+.pt-valor{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.app[data-compact="1"] .dp-prices{grid-auto-flow:row;grid-template-columns:1fr 1fr;padding:10px 12px;gap:8px}
 .app[data-compact="1"] .pt .v{font-size:18px}
 .dtable td .dt{font-size:17px}
 .dtd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1237,6 +1238,10 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                       <option value="">Todos os tipos</option><option>Entrada</option><option>Saída</option><option>Perda</option><option>Ajuste</option><option>Rebaixa</option>
                     </select>
                     <select class="input sel" id="movMotivo" aria-label="Filtrar por motivo"></select>
+                    <select class="input sel" id="movLoja" aria-label="Filtrar por loja"></select>
+                    <select class="input sel" id="movDep" aria-label="Filtrar por departamento"></select>
+                    <select class="input sel" id="movGrupo" aria-label="Filtrar por grupo"></select>
+                    <select class="input sel" id="movMarca" aria-label="Filtrar por marca"></select>
                     <label class="movdate">De <input class="input" id="movDe" type="date" aria-label="Data inicial"></label>
                     <label class="movdate">Até <input class="input" id="movAte" type="date" aria-label="Data final"></label>
                     <button class="btn btn-ghost" id="movLimpar" type="button">Limpar</button>
@@ -1418,6 +1423,14 @@ fieldset.fset{box-shadow:var(--shadow-sm)}
                         <div class="msg span2">Escolha quais dados a sincronização busca na API do RP Info (RP Services). A autenticação usa <code>POST /v1.2/auth</code> e o token recebido segue no cabeçalho de cada chamada.</div>
                         <div class="sync-tipos span2" id="cf-tipos"></div>
                         <div class="err span2" id="e-cf-tipos"></div>
+                      </div>
+                    </fieldset>
+                    <fieldset class="fset panel-pad" style="background:var(--surface)"><legend>Departamentos não importados</legend>
+                      <div class="fgrid">
+                        <div class="msg span2" style="margin-top:0">Marque os departamentos que a sincronização de <b>Produtos e estoque</b> deve deixar de fora (ex.: hortifrúti, açougue, serviços). Os produtos deles somem do Prazo Certo na próxima sincronização e voltam quando o departamento for desmarcado.</div>
+                        <div class="field span2"><input class="input" id="cf-deps-q" type="search" placeholder="Filtrar departamentos" autocomplete="off" aria-label="Filtrar departamentos"></div>
+                        <div class="picklist span2" id="cf-deps" tabindex="-1"></div>
+                        <div class="msg span2" id="cf-deps-m" aria-live="polite"></div>
                       </div>
                     </fieldset>
                     <fieldset class="fset panel-pad" style="background:var(--surface)"><legend>Dados enviados ao RP Info</legend>
@@ -1621,13 +1634,24 @@ const WEB_ONLY = ['relatorios','users','unidades','fornecedores','motivos','ceps
 const PERFIL_PERMS = {
   'Administrador': ['dashboard','products','movimento','relatorios','auditoria','users','unidades','fornecedores','motivos','ceps','config','sync'],
   'Gerente':       ['dashboard','products','movimento','relatorios','auditoria','fornecedores','motivos','sync'],
+  'Comercial':     ['dashboard','products','movimento','relatorios','auditoria','fornecedores'],
+  'Reposição':     ['dashboard','products','movimento','auditoria'],
   'Repositor':     ['dashboard','products','movimento','auditoria']
 };
 const PERFIS = {
   'Administrador':'Acessa todas as telas, inclusive usuários, unidades e configurações. Pode excluir auditorias.',
   'Gerente':'Cadastra produtos e fornecedores, acompanha e exclui auditorias, gera relatórios e vê a sincronização.',
+  'Comercial':'Acompanha produtos, fornecedores, rebaixes e movimentos, gera relatórios e executa auditorias.',
+  'Reposição':'Consulta produtos, marca itens, lança baixas e sugestões e executa auditorias.',
   'Repositor':'Consulta produtos, marca itens e executa auditorias.'
 };
+/* Dados do produto que cada usuário vê (cadastro de usuários, "Visualização de produtos"). Usuário gravado antes das
+   opções vê tudo. Vale na web (detalhe e resumo do produto, listas da tela inicial) e no celular (o servidor nem envia). */
+const VER_PRODUTO = [
+  ['verPrecoCompra','Preço de compra'], ['verCustoCompra','Custo de compra'], ['verMargem','Margem'],
+  ['verValorEstoque','Valor em estoque'], ['verUltimasCompras','Dados das últimas compras']
+];
+const podeVer = campo => !state.user || state.user[campo]!==false;
 
 /* ===== Classificação de produtos (preenchida com departamentos e grupos do RP Info) ===== */
 let DEPARTAMENTOS = [];
@@ -1659,7 +1683,9 @@ const db = {
     {id:'4',nome:'Prod Sem Estoque',tipo:'Ajuste',ativo:true},
     {id:'5',nome:'Transferência',tipo:'Saída',ativo:true},
     {id:'6',nome:'Doação',tipo:'Saída',ativo:true},
-    {id:'7',nome:'Avaria',tipo:'Perda',ativo:true,rebaixa:true}
+    {id:'7',nome:'Avaria',tipo:'Perda',ativo:true,rebaixa:true},
+    {id:'8',nome:'Ponta de Estoque',tipo:'Saída',ativo:true,baixa:false,rebaixa:true},
+    {id:'9',nome:'Saldão',tipo:'Saída',ativo:true,baixa:false,rebaixa:true}
   ],
   /* Totais mensais em R$ (preço de venda) dos movimentos do Prazo Certo. Zerados até existir o banco
      de dados que guarda o histórico; o mês atual soma os movimentos lançados nesta sessão. */
@@ -1702,7 +1728,7 @@ function mapProduto(r, vals){
     grupo: g ? g.descricao : (r.grupo||'—'), marca:(r.marca||'').trim()||'—',
     un:bal.un || (r.emb||'').trim() || 'UN', embalagem:r.emb||'—', qtdEmbalagem:r.qemb||1,
     pesavel:bal.pesavel,
-    est:Number(r.est)||0, preco:Number(r.preco)||0, precoCompra:Number(r.pc)||0, custoCompra:Number(r.custo)||0,
+    est:Number(r.est)||0, estErp:Number(r.est)||0, preco:Number(r.preco)||0, precoCompra:Number(r.pc)||0, custoCompra:Number(r.custo)||0,
     fornecedor:String(r.forn||''), marcado:r.marc==='S',
     oferta:r.of==='S'?'S':'N', vencOferta:r.ofv||null,
     /* Fontes da última/penúltima compra: recebimento com validade (recmerc) e faturamento (DtUltComp/QultComp,
@@ -1764,6 +1790,33 @@ function saldoLotes(p){
 }
 function recalcularValidades(){
   [state.produtos, ...Object.values(state.porUn)].forEach(l=>l.forEach(p=>{ if(p.fontes) calcValidade(p); }));
+}
+/* Auditoria aprovada: a contagem vale até a próxima auditoria aprovada do produto, mesmo depois de nova sincronização.
+   - Falta (contado < esperado): a diferença é baixada como perda ao aprovar (aprovarItem). O RP Info continua com essas
+     unidades, então o estoque no Prazo Certo passa a ser "estoque do RP Info − (estoque do RP Info na contagem − contado)":
+     as vendas seguem baixando normalmente e as unidades baixadas não voltam com a sincronização.
+   - Contagem com validade: os lotes contados substituem os vencimentos anteriores (p.contagem), como antes, mas agora
+     reconstruídos das auditorias gravadas no servidor a cada carga, em vez de ficarem só na memória do navegador.
+   Só itens aprovados com esta regra (baixaAud). Mesma regra de Get-AjustesAuditoria em lib/mobile.ps1 (celular). */
+function aplicarAuditoriasAprovadas(soUn, soCod){
+  const ult = {}, ultVal = {};   // última aprovação do produto; última aprovação com validade contada (lotes)
+  state.tarefas.forEach(t=>(t.produtos||[]).forEach(it=>{
+    if(!it.baixaAud || !it.aprovadoEm || it.auditado==null) return;
+    if(soCod && (it.cod!==soCod || t.unidade!==soUn)) return;
+    const k=t.unidade+'|'+it.cod, a={ordem:`${it.aprovadoEm}|${String(t.id).padStart(9,'0')}`, t, it};
+    if(!ult[k] || ult[k].ordem<a.ordem) ult[k]=a;
+    if((it.lanc||[]).some(l=>l.v) && (!ultVal[k] || ultVal[k].ordem<a.ordem)) ultVal[k]=a;
+  }));
+  Object.entries(state.porUn||{}).forEach(([un,lista])=>(soCod ? (un===soUn ? (lista||[]).filter(p=>p.cod===soCod) : []) : (lista||[])).forEach(p=>{
+    if(p.estErp==null) return;
+    const k=un+'|'+p.cod, a=ult[k], v=ultVal[k];
+    const erpNaCont = a ? (a.it.estoqueErpNaContagem!=null ? a.it.estoqueErpNaContagem : a.it.estoqueNaContagem) : 0;
+    const offset = a ? Math.max(0, (Number(erpNaCont)||0)-(Number(a.it.auditado)||0)) : 0;
+    p.est = offset>0 ? r3(Math.max(0, p.estErp - offset)) : p.estErp;
+    p.baixaAud = offset>0 ? {aud:a.t.id, qtd:r3(offset), data:a.it.aprovadoEm} : null;
+    p.contagem = v ? {data:v.it.aprovadoEm, aud:v.t.id, total:v.it.auditado, lotes:v.it.lanc.filter(l=>l.v).map(l=>({v:l.v, lote:l.lote||'', q:Number(l.q)||0}))} : null;
+    if(p.fontes) calcValidade(p);
+  }));
 }
 
 /* ===== Camada de integração =====
@@ -1853,8 +1906,10 @@ function normUsuario(u){
   const n = {...u};
   if(n.mobileConsulta===undefined) n.mobileConsulta = !!n.mobile;
   if(n.mobileAuditoria===undefined) n.mobileAuditoria = !!n.mobile;
-  if(n.podeMarcar===undefined) n.podeMarcar = ['Administrador','Gerente'].includes(n.perfil);
+  if(n.podeMarcar===undefined) n.podeMarcar = ['Administrador','Gerente','Comercial'].includes(n.perfil);
   if(n.mobileSugestao===undefined) n.mobileSugestao = !!n.mobile;
+  if(n.alterarPrecoSugestao===undefined) n.alterarPrecoSugestao = true;
+  VER_PRODUTO.forEach(([k])=>{ if(n[k]===undefined) n[k] = true; });
   return n;
 }
 let usuariosProntos = null;
@@ -1884,6 +1939,7 @@ function aplicarTarefasServidor(d){
   audSync.rev = d.rev||0; audSync.salvo = tarefasJSON();
   nextTarefaId = db.tarefas.reduce((m,t)=>Math.max(m,t.id),0)+1;
   if(state.audSel && !tarefaById(state.audSel)) state.audSel = null;
+  aplicarAuditoriasAprovadas();
 }
 async function carregarTarefas(){
   const d = await ERP.get('/api/pc/auditorias');
@@ -1943,7 +1999,7 @@ const state = {
     syncTipos:['unidades','marcas','fornecedores','produtos','validades','grupos','departamentos','cidades'], envioTipos:['marcacoes','auditorias'],
     api:{url:'', user:'', pass:'', temSenha:false} },
   produtos:[], porUn:{}, usuarios:[], unidades:[], fornecedores:[], ceps:[], cepsImportedAt:null,
-  movimentos:[], rebaixes:[], rbTodos:false, unidadesErp:{padrao:{}, unidades:{}}, motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'',
+  movimentos:[], rebaixes:[], rbTodos:false, unidadesErp:{padrao:{}, unidades:{}}, motivos:[], pf:null, dashUn:'', marcUn:{}, movQ:'', movTipo:'', movMotivo:'', movDe:'', movAte:'', movLoja:'', movDep:'', movGrupo:'', movMarca:'',
   tarefas:[], audSel:null, audQ:'', audAguard:true, audCont:true, audInativas:true, audProc:true, pvOpen:null,
   syncLog:[], syncLast:null, syncing:false
 };
@@ -1995,7 +2051,7 @@ async function carregarConfigServidor(){
     if(!c) return;
     state.config.api = {url:c.url||'', user:c.usuario||'', pass:'', temSenha:!!c.temSenha};
     const p = c.preferencias;
-    if(p){ ['d1','d2','d3','sync','diasVencidos'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; if(VALOR_PERDAS[p.valorPerdas]) state.config.valorPerdas=p.valorPerdas; if(VALOR_SALVOS[p.valorSalvos]) state.config.valorSalvos=p.valorSalvos; }
+    if(p){ ['d1','d2','d3','sync','diasVencidos'].forEach(k=>{ if(p[k]!=null) state.config[k]=Number(p[k]); }); if(Array.isArray(p.syncTipos)) state.config.syncTipos=p.syncTipos; if(Array.isArray(p.envioTipos)) state.config.envioTipos=p.envioTipos; if(ORIGENS_VALIDADE[p.origemValidade]) state.config.origemValidade=p.origemValidade; if(VALOR_DIVERGENCIA[p.valorDivergencia]) state.config.valorDivergencia=p.valorDivergencia; if(VALOR_PERDAS[p.valorPerdas]) state.config.valorPerdas=p.valorPerdas; if(VALOR_SALVOS[p.valorSalvos]) state.config.valorSalvos=p.valorSalvos; if(Array.isArray(p.depsExcluidos)) state.config.depsExcluidos=p.depsExcluidos.map(String); }
   }catch(_){ /* mantém os padrões */ }
 }
 
@@ -2174,13 +2230,14 @@ function openBucketList(k){
   const loja=p=>{ const x=state.unidades.find(y=>y.cod===p._un); return x?`${x.cod} — ${x.nome}`:p._un; };
   const total=ordenada.reduce((a,p)=>a+valorEst(p),0);
   const corte = ordenada.length>LIST_LIM ? ` Mostrando os ${LIST_LIM} mais próximos do vencimento.` : '';
+  const verVal = podeVer('verValorEstoque');
   let body;
   if(!lista.length) body='<div class="empty"><h3>Nenhum produto nesta faixa</h3></div>';
-  else if(state.compact) body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'} · ${brl.format(total)}.${corte}</p><div>`+lista.map(p=>`<div class="top-card" role="button" tabindex="0" data-top="${p.cod}|${p._un}" aria-label="Ver dados de ${esc(p.desc)}">
+  else if(state.compact) body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'}${verVal?' · '+brl.format(total):''}.${corte}</p><div>`+lista.map(p=>`<div class="top-card" role="button" tabindex="0" data-top="${p.cod}|${p._un}" aria-label="Ver dados de ${esc(p.desc)}">
       <div class="r"><span class="pname">${esc(p.desc)}</span>${stChip(nearest(p))}</div>
-      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un} · ${brl.format(valorEst(p))}`}</div></div>`).join('')+'</div>';
-  else body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'} · valor em estoque ${brl.format(total)} (venda). Clique num produto para ver os dados.${corte}</p><div class="tbl-scroll"><table class="tbl top-tbl"><thead><tr><th>Produto</th>${multi?'<th>Unidade</th>':''}<th>Departamento</th><th>Menor validade</th><th>Situação</th><th class="num">Estoque</th><th class="num">Valor (venda)</th></tr></thead><tbody>`+
-    lista.map(p=>`<tr data-top="${p.cod}|${p._un}" tabindex="0" role="button" aria-label="Ver dados de ${esc(p.desc)}"><td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod}</div></td>${multi?`<td>${esc(loja(p))}</td>`:''}<td>${esc(p.departamento)}</td><td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td><td class="num">${brl.format(valorEst(p))}</td></tr>`).join('')+'</tbody></table></div>';
+      <div class="sub">${multi?esc(loja(p))+' · ':''}Validade ${fmtDate(nearestDate(p))} · ${estOculto(p) ? OCULTO : `Estoque ${nf.format(p.est)} ${p.un}${verVal?' · '+brl.format(valorEst(p)):''}`}</div></div>`).join('')+'</div>';
+  else body=`<p class="sub">${ordenada.length} ${ordenada.length===1?'produto':'produtos'}${verVal?` · valor em estoque ${brl.format(total)} (venda)`:''}. Clique num produto para ver os dados.${corte}</p><div class="tbl-scroll"><table class="tbl top-tbl"><thead><tr><th>Produto</th>${multi?'<th>Unidade</th>':''}<th>Departamento</th><th>Menor validade</th><th>Situação</th><th class="num">Estoque</th>${verVal?'<th class="num">Valor (venda)</th>':''}</tr></thead><tbody>`+
+    lista.map(p=>`<tr data-top="${p.cod}|${p._un}" tabindex="0" role="button" aria-label="Ver dados de ${esc(p.desc)}"><td><div class="pname">${esc(p.desc)}</div><div class="sub">Cód. ${p.cod}</div></td>${multi?`<td>${esc(loja(p))}</td>`:''}<td>${esc(p.departamento)}</td><td>${fmtDate(nearestDate(p))}</td><td>${stChip(nearest(p))}</td><td class="num">${nf.format(p.est)} ${p.un}</td>${verVal?`<td class="num">${brl.format(valorEst(p))}</td>`:''}</tr>`).join('')+'</tbody></table></div>';
   state.bkBack=null;
   openPanel(esc(titulo), body, {xl:true});
   const bd=$('.modal-body',$('#overlay'));
@@ -2188,9 +2245,32 @@ function openBucketList(k){
   bd.addEventListener('click',e=>go(e.target.closest('[data-top]')));
   bd.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest('[data-top]'); if(r){ e.preventDefault(); go(r); } });
 }
+/* Card Salvos: os produtos que receberam rebaixe no mês (um por produto de cada rebaixe), com o valor na base
+   configurada em "Valor dos salvos". Quem tem Relatórios pode abrir o relatório completo dali. */
+function openSalvosList(){
+  const units=dashUnits(), multi=units.length>1, b=baseSalvos();
+  const its=salvosDoMes(units).sort((a,c)=>String(c.rebaixe.criadoEm||'').localeCompare(String(a.rebaixe.criadoEm||'')));
+  const total=its.reduce((s,i)=>s+valorSalvo(i),0);
+  const desc=i=>{ const p=listaDaUnidade(i.rebaixe.unidade).find(x=>x.cod===String(i.cod)); return i.desc||(p?p.desc:'Produto '+i.cod); };
+  let body;
+  if(!its.length) body='<div class="empty"><h3>Nenhum produto rebaixado neste mês</h3><p class="muted">Os rebaixes lançados em Movimento (e as sugestões atendidas) aparecem aqui.</p></div>';
+  else if(state.compact) body=`<p class="sub">${its.length} ${its.length===1?'produto rebaixado':'produtos rebaixados'} no mês · ${esc(VALOR_SALVOS[b].curto)} ${brl.format(total)}.</p><div>`+its.slice(0,LIST_LIM).map(i=>`<div class="top-card" style="cursor:default">
+      <div class="r"><span class="pname">${esc(desc(i))}</span><b>${brl.format(valorSalvo(i))}</b></div>
+      <div class="sub">${multi?esc(unidadeNome(i.rebaixe.unidade))+' · ':''}${dtHora(i.rebaixe.criadoEm)} · ${nf.format(i.q)} ${esc(i.un||'')} · de ${brl.format(i.precoAnt)} por ${brl.format(i.preco)} · ${esc(i.rebaixe.motivo||'')}</div></div>`).join('')+'</div>';
+  else body=`<p class="sub">${its.length} ${its.length===1?'produto rebaixado':'produtos rebaixados'} no mês · ${esc(VALOR_SALVOS[b].curto)}: <b>${brl.format(total)}</b>.${its.length>LIST_LIM?` Mostrando os ${LIST_LIM} mais recentes.`:''}</p>
+    <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Data/Hora</th><th>Produto</th>${multi?'<th>Unidade</th>':''}<th>Motivo</th><th class="num">Qtde</th><th>Validade</th><th class="num">Preço anterior</th><th class="num">Novo preço</th><th class="num">${esc(VALOR_SALVOS[b].curto)}</th><th>Rebaixe</th></tr></thead><tbody>`+
+    its.slice(0,LIST_LIM).map(i=>{ const [c,t]=RB_STATUS[i.rebaixe.status]||RB_STATUS.erro;
+      return `<tr style="cursor:default"><td>${dtHora(i.rebaixe.criadoEm)}</td><td><div class="pname">${esc(desc(i))}</div><div class="sub">Cód. ${esc(i.cod)}</div></td>${multi?`<td>${esc(unidadeNome(i.rebaixe.unidade))}</td>`:''}
+        <td>${esc(i.rebaixe.motivo||'')}</td><td class="num">${nf.format(i.q)} ${esc(i.un||'')}</td><td>${i.validade?fmtDate(i.validade):'—'}</td>
+        <td class="num">${brl.format(i.precoAnt)}</td><td class="num"><b>${brl.format(i.preco)}</b></td><td class="num">${brl.format(valorSalvo(i))}</td>
+        <td>nº ${i.rebaixe.id} <span class="st ${c}">${t}</span></td></tr>`; }).join('')+'</tbody></table></div>';
+  openPanel('Salvos: produtos com rebaixe no mês', body, {xl:true, headExtra: state.perms.includes('relatorios') ? '<button class="btn btn-ghost" type="button" id="slvRel">Abrir relatório</button>' : ''});
+  const r=$('#slvRel'); if(r) r.addEventListener('click', ()=>{ closeModal(); abrirRelatorio('salvos', plus(0).slice(0,8)+'01', plus(0)); });
+}
 (()=>{ const act=e=>{ const c=e.target.closest('[data-bk]'); if(!c) return;
-    /* Perdas e salvos são movimentos do mês: abrem o relatório; os demais cartões listam produtos. */
-    if((c.dataset.bk==='perdas' || c.dataset.bk==='salvos') && state.perms.includes('relatorios')){ abrirRelatorio(c.dataset.bk, plus(0).slice(0,8)+'01', plus(0)); return; }
+    /* Perdas abre o relatório do mês; Salvos lista os produtos rebaixados; os demais cartões listam produtos. */
+    if(c.dataset.bk==='salvos'){ openSalvosList(); return; }
+    if(c.dataset.bk==='perdas' && state.perms.includes('relatorios')){ abrirRelatorio(c.dataset.bk, plus(0).slice(0,8)+'01', plus(0)); return; }
     openBucketList(c.dataset.bk); };
   ['#kpiRow','#bucketRow'].forEach(id=>{ const el=$(id); el.addEventListener('click',act); el.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-bk]')){ e.preventDefault(); act(e); } }); }); })();
 
@@ -2205,14 +2285,14 @@ function openProdutoResumo(cod, un){
   const cell = (k,v)=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const body = `<p class="sub">Cód. ${p.cod} · EAN ${esc(p.ean)} · ${esc(p.departamento)} · ${esc(p.grupo)}</p>
     <div class="pd-grid">
-      ${cell('Loja',esc(unidadeNome(un)))}${cell('Unidade',p.un)}${cell('Estoque',estTxt(p,nf.format(p.est)+' '+p.un))}${cell('Preço de venda',emOferta(p)?`<span class="preco-oferta">${brl.format(p.preco)}</span> <span class="muted">oferta${p.vencOferta?' até '+fmtDate(p.vencOferta):''}</span>`:brl.format(p.preco))}${cell('Valor em estoque',estTxt(p,brl.format(p.est*p.preco)))}
+      ${cell('Loja',esc(unidadeNome(un)))}${cell('Unidade',p.un)}${cell('Estoque',estTxt(p,nf.format(p.est)+' '+p.un))}${cell('Preço de venda',emOferta(p)?`<span class="preco-oferta">${brl.format(p.preco)}</span> <span class="muted">oferta${p.vencOferta?' até '+fmtDate(p.vencOferta):''}</span>`:brl.format(p.preco))}${podeVer('verValorEstoque')?cell('Valor em estoque',estTxt(p,brl.format(p.est*p.preco))):''}
     </div>
-    <div class="pd-grid">
+    ${podeVer('verUltimasCompras')?`<div class="pd-grid">
       ${cell('Última compra: quantidade',qt(u))}${cell('Última compra: validade',dt(u))}
       ${cell('Penúltima compra: quantidade',qt(pe))}${cell('Penúltima compra: validade',dt(pe))}
-    </div>
+    </div>`:''}
     <div class="pd-grid">
-      ${cell('Preço de compra',brl.format(p.precoCompra))}${cell('Custo de compra',brl.format(p.custoCompra))}${cell('Margem',fmtPct(margemPct(p)))}${cell('Fornecedor',esc(fornecedorNome(p.fornecedor)))}
+      ${podeVer('verPrecoCompra')?cell('Preço de compra',brl.format(p.precoCompra)):''}${podeVer('verCustoCompra')?cell('Custo de compra',brl.format(p.custoCompra)):''}${podeVer('verMargem')?cell('Margem',fmtPct(margemPct(p))):''}${cell('Fornecedor',esc(fornecedorNome(p.fornecedor)))}
       ${cell('Marca',esc(p.marca))}${cell('Controle',esc(p.controle))}
     </div>${vencHTML(p)}
     <label class="check"><input type="checkbox" id="pdMark"${p.marcado?' checked':''}>Marcado (ação tomada antes de vencer)</label>`;
@@ -2546,9 +2626,11 @@ function detailHTML(p){
   const mg = margemPct(p);
   const prices = `<div class="dp-prices">
     <div class="pt pt-venda${emOferta(p)?' oferta':''}"><span class="k">Preço de venda</span><span class="v">${brl.format(p.preco)}</span>${emOferta(p)?`<span class="of-tag">Em oferta${p.vencOferta?' até '+fmtDate(p.vencOferta):''}</span>`:''}${p.rebaixa?`<span class="of-tag">Rebaixa: ${nf.format(p.rebaixa.q)} ${esc(p.un)} a ${brl.format(p.rebaixa.preco)}</span>`:''}</div>
-    <div class="pt pt-compra"><span class="k">Preço de compra</span><span class="v">${brl.format(p.precoCompra)}</span></div>
-    <div class="pt pt-custo"><span class="k">Custo de compra</span><span class="v">${brl.format(p.custoCompra)}</span></div>
-    <div class="pt pt-margem${mg<0?' neg':''}"><span class="k">Margem</span><span class="v">${fmtPct(mg)}</span></div></div>`;
+    ${podeVer('verPrecoCompra')?`<div class="pt pt-compra"><span class="k">Preço de compra</span><span class="v">${brl.format(p.precoCompra)}</span></div>`:''}
+    ${podeVer('verCustoCompra')?`<div class="pt pt-custo"><span class="k">Custo de compra</span><span class="v">${brl.format(p.custoCompra)}</span></div>`:''}
+    ${podeVer('verMargem')?`<div class="pt pt-margem${mg<0?' neg':''}"><span class="k">Margem</span><span class="v">${fmtPct(mg)}</span></div>`:''}
+    ${podeVer('verValorEstoque')?`<div class="pt pt-valor"><span class="k">Valor em estoque</span><span class="v">${estTxt(p,brl.format(Math.max(0,p.est)*p.preco))}</span></div>`:''}</div>`;
+  const verCompras = podeVer('verUltimasCompras');
   /* No grid da web já aparecem Grupo, Marca, Fornecedor, Embalagem, Pesável e Controle; no celular ficam aqui */
   const head2 = state.compact ? head.replace('@@PRICES@@','') : head.replace('@@PRICES@@',prices);
   const meta = state.compact ? prices + `<div class="dp-meta">
@@ -2572,28 +2654,28 @@ function detailHTML(p){
         <div class="dg-cell"><span class="k">Estoque</span><span class="v">${estTxt(p,nf.format(p.est))}</span></div>
         <label class="dg-cell dg-mark"><span class="k">Marcados</span><span class="v"><input type="checkbox" id="chkMark" aria-label="Marcar produto" ${p.marcado?'checked':''}></span></label>
       </div>
-      <div class="dg-group"><div class="g-t">Última compra</div><div class="g-b">
+      ${verCompras?`<div class="dg-group"><div class="g-t">Última compra</div><div class="g-b">
         <div><span class="k">Quantidade</span><span class="v">${qty(u)}</span></div>
         <div><span class="k">Data de validade</span><span class="v">${dateBlock(u)}</span></div></div></div>
       <div class="dg-group"><div class="g-t">Penúltima compra</div><div class="g-b">
         <div><span class="k">Quantidade</span><span class="v">${qty(pe)}</span></div>
-        <div><span class="k">Data de validade</span><span class="v">${dateBlock(pe)}</span></div></div></div>
+        <div><span class="k">Data de validade</span><span class="v">${dateBlock(pe)}</span></div></div></div>`:''}
     </div>${vencHTML(p)}</div>`;
   }
   return head2 + meta + `<div class="dp-body"><table class="dtable">
     <thead>
       <tr><th rowspan="2" style="width:9%">Unidade</th><th rowspan="2" class="num" style="width:10%">Estoque</th>
-        <th colspan="2" class="grp">Última compra</th><th colspan="2" class="grp">Penúltima compra</th>
+        ${verCompras?'<th colspan="2" class="grp">Última compra</th><th colspan="2" class="grp">Penúltima compra</th>':''}
         <th rowspan="2" class="sepl" style="width:16%">Marcados</th></tr>
-      <tr><th class="num sepl">Quantidade</th><th>Data de validade</th><th class="num sepl">Quantidade</th><th>Data de validade</th></tr>
+      ${verCompras?'<tr><th class="num sepl">Quantidade</th><th>Data de validade</th><th class="num sepl">Quantidade</th><th>Data de validade</th></tr>':''}
     </thead>
     <tbody><tr>
       <td>${p.un}</td>
-      <td class="num">${nf.format(p.est)}</td>
-      <td class="num sepl">${qty(u)}</td>
+      <td class="num">${nf.format(p.est)}${p.baixaAud?`<div class="sub" title="O RP Info ainda tem ${nf.format(p.estErp)}. A falta da auditoria nº ${p.baixaAud.aud} foi baixada no Prazo Certo e não volta com a sincronização.">RP Info ${nf.format(p.estErp)} · −${nf.format(p.baixaAud.qtd)} auditoria nº ${p.baixaAud.aud}</div>`:''}</td>
+      ${verCompras?`<td class="num sepl">${qty(u)}</td>
       <td>${dateBlock(u)}</td>
       <td class="num sepl">${qty(pe)}</td>
-      <td>${dateBlock(pe)}</td>
+      <td>${dateBlock(pe)}</td>`:''}
       <td class="sepl"><label class="check">${mark()}</label></td>
     </tr></tbody></table>${vencHTML(p)}</div>`;
 }
@@ -2724,6 +2806,7 @@ function montarClassificacao(){
   state.produtos.forEach(p=>{ if(p.departamento!=='—') deps.add(p.departamento); add(p.departamento,p.grupo); });
   DEPARTAMENTOS = [...deps].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   GRUPOS = Object.fromEntries(Object.entries(grupos).map(([d,s])=>[d,[...s].sort((a,b)=>a.localeCompare(b,'pt-BR'))]));
+  fillMovClassif();
 }
 function atualizarSyncText(){
   const h=state.syncLog[0];
@@ -2754,6 +2837,7 @@ async function carregarDadosErp(){
     }));
     state.porUn = Object.fromEntries(res);
     state.produtos = db.produtos = state.porUn[state.filial] || [];
+    aplicarAuditoriasAprovadas();   // faltas baixadas e lotes contados nas auditorias valem sobre o estoque do RP Info
     if(!state.marcas.length) state.marcas = [...new Set(state.produtos.map(p=>p.marca).filter(m=>m && m!=='—'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     montarClassificacao();
   }catch(e){ toast('Não foi possível carregar os dados do RP Info: '+e.message); }
@@ -2888,10 +2972,26 @@ function renderConfig(){
   const sel=c.syncTipos||SYNC_PADRAO;
   $('#cf-tipos').innerHTML = SYNC_TIPOS.map(t=>`<label class="check"><input type="checkbox" data-tp="${t.id}"${sel.includes(t.id)?' checked':''}><span><span class="tp-n">${t.nome}</span> <span class="muted">— ${t.desc}</span><br><code>${esc(t.rota)}</code></span></label>`).join('');
   $('#e-cf-tipos').textContent='';
+  cfDeps = new Set((c.depsExcluidos||[]).map(String)); $('#cf-deps-q').value=''; renderCfDeps();
   const es=c.envioTipos||[];
   valPreencherConfig();
   $('#cf-envios').innerHTML = ENVIO_TIPOS.map(t=>`<label class="check"><input type="checkbox" data-ev="${t.id}"${es.includes(t.id)?' checked':''}><span><span class="tp-n">${t.nome}</span> <span class="muted">— ${t.desc}</span><br><code>${esc(t.rota)}</code></span></label>`).join('');
 }
+/* Departamentos fora da sincronização (preferências: depsExcluidos, lido por lib/prazocerto.ps1). A lista vem da tabela
+   de departamentos do RP Info; código marcado que não está mais nela continua listado para poder ser desmarcado. */
+let cfDeps = new Set();
+function renderCfDeps(){
+  const q=norm($('#cf-deps-q').value.trim());
+  const todos=[...erp.deps.entries()].map(([cod,nome])=>({cod:String(cod), nome:nome||''}));
+  cfDeps.forEach(c=>{ if(!todos.some(d=>d.cod===c)) todos.push({cod:c, nome:'(não está mais na tabela do RP Info)'}); });
+  todos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const lista=todos.filter(d=>!q || norm(d.cod+' '+d.nome).includes(q));
+  $('#cf-deps').innerHTML = !todos.length ? '<div class="msg" style="padding:10px 12px">Sincronize os departamentos para escolher quais ficam de fora.</div>'
+    : lista.map(d=>`<label><input type="checkbox" data-dep="${esc(d.cod)}"${cfDeps.has(d.cod)?' checked':''}><span><b>${esc(d.nome)}</b> <span class="sub">· ${esc(d.cod)}</span></span></label>`).join('') || '<div class="msg" style="padding:10px 12px">Nenhum departamento com esse filtro.</div>';
+  $('#cf-deps-m').textContent = cfDeps.size ? `${cfDeps.size} ${cfDeps.size===1?'departamento não será importado':'departamentos não serão importados'}.` : 'Todos os departamentos são importados.';
+}
+$('#cf-deps-q').addEventListener('input', renderCfDeps);
+$('#cf-deps').addEventListener('change', e=>{ const c=e.target.closest('[data-dep]'); if(!c) return; if(c.checked) cfDeps.add(c.dataset.dep); else cfDeps.delete(c.dataset.dep); renderCfDeps(); });
 function setApiStatus(k,msg){
   const el=$('#cf-api-status');
   const m={idle:['st-off','Não testada'],busy:['st-warn','Testando…'],ok:['st-ok','Conectada'],fail:['st-expired','Falha na conexão']}[k];
@@ -2934,7 +3034,7 @@ $('#cfgForm').addEventListener('submit', async e=>{
   if(!Number.isInteger(raio)||raio<1||raio>200){ $('#cf-ia-raio').classList.add('invalid'); $('#e-cf-ia-raio').textContent='Informe um raio entre 1 e 200 km.'; ok=false; }
   if(!ok) return;
   if(dv<diasVencidos() && !(await confirmDialog(`Reduzir para ${dv} dias?`, `Os produtos com estoque vencidos há mais de ${dv} dias serão baixados automaticamente como perda e não voltarão aos vencidos com a mesma validade.`, {danger:true}))) return;
-  const preferencias = { d1, d2, d3, diasVencidos:dv, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, valorPerdas:$('#cf-vperdas').value, valorSalvos:$('#cf-vsalvos').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev) };
+  const preferencias = { d1, d2, d3, diasVencidos:dv, sync:Number($('#cf-sync').value), origemValidade:$('#cf-origem').value, valorDivergencia:$('#cf-valor').value, valorPerdas:$('#cf-vperdas').value, valorSalvos:$('#cf-vsalvos').value, syncTipos, envioTipos:$$('#cf-envios [data-ev]').filter(x=>x.checked).map(x=>x.dataset.ev), depsExcluidos:[...cfDeps] };
   const origemMudou = preferencias.origemValidade !== (state.config.origemValidade||'ambos');
   const b=$('#cfSave'); b.disabled=true; b.textContent='Salvando…';
   try{
@@ -3007,7 +3107,22 @@ const TIPO_CHIP = { 'Entrada':'st-ok', 'Saída':'st-off', 'Perda':'st-expired', 
 function fillMovMotivo(){
   const sel=$('#movMotivo'), cur=state.movMotivo;
   sel.innerHTML = '<option value="">Todos os motivos</option>' + state.motivos.map(m=>`<option${m.nome===cur?' selected':''}>${esc(m.nome)}</option>`).join('');
+  fillMovClassif();
 }
+/* Filtros de Loja, Departamento, Grupo e Marca: o movimento grava só o produto, então a classificação vem do cadastro
+   do produto na loja do movimento. Grupos seguem o departamento escolhido. */
+function fillMovClassif(){
+  const opt=(vazio,lista,cur,val=x=>x,txt=x=>x)=>`<option value="">${vazio}</option>`+lista.map(x=>`<option value="${esc(val(x))}"${val(x)===cur?' selected':''}>${esc(txt(x))}</option>`).join('');
+  const units=state.user?accessUnits(state.user):[];
+  if(state.movLoja && !units.includes(state.movLoja)) state.movLoja='';
+  $('#movLoja').innerHTML = opt('Todas as lojas', units, state.movLoja, x=>x, x=>`${x} — ${unidadeNome(x)}`);
+  $('#movDep').innerHTML = opt('Todos os departamentos', DEPARTAMENTOS, state.movDep);
+  const grupos = state.movDep ? (GRUPOS[state.movDep]||[]) : [...new Set(Object.values(GRUPOS).flat())].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  if(state.movGrupo && !grupos.includes(state.movGrupo)) state.movGrupo='';
+  $('#movGrupo').innerHTML = opt('Todos os grupos', grupos, state.movGrupo);
+  $('#movMarca').innerHTML = opt('Todas as marcas', state.marcas||[], state.movMarca);
+}
+const prodDoMov = m => listaDaUnidade(m.unidade).find(x=>x.cod===m.prodCod) || byCod(m.prodCod);
 /* ===== Rebaixes no RP Info: o que não entrou fica listado com o botão Reenviar ===== */
 const RB_STATUS = { enviado:['st-ok','Enviado'], processando:['st-warn','Processando no RP Info'], erro:['st-expired','Não entrou'] };
 /* Validade sugerida no rebaixe: a do lote que vence primeiro (vazia se o produto não tem validade). */
@@ -3108,21 +3223,29 @@ function renderMovimento(){
     state.movimentos.filter(m=>m.data.startsWith(mes)).forEach(m=>{ const t=r[m.tipo]||(r[m.tipo]={n:0,v:0}); t.n++; t.v+=valorMov(m); });
     const k=(tipo,i,c)=>{ const t=r[tipo]||{n:0,v:0}; return {i,c,l:tipo==='Perda'?'Perdas (baixas)':tipo+'s',v:brl.format(t.v),m:`${t.n} ${t.n===1?'lançamento':'lançamentos'} no mês`}; };
     miniKpis('#movKpis',[k('Entrada','load','var(--green)'),k('Saída','exchange','var(--brand-btn)'),k('Perda','trash','var(--red)'),k('Ajuste','refresh','var(--tag)')]); }
-  const temFiltro = !!(q || state.movTipo || state.movMotivo || state.movDe || state.movAte);
-  if(!temFiltro){ box.innerHTML = `<div class="empty"><h3>Informe um filtro para listar os movimentos</h3><p class="muted">Busque por produto, escolha o tipo, o motivo ou um período. Para dar baixa em produtos, use o botão "Baixa produtos".</p></div>`; return; }
+  const temFiltro = !!(q || state.movTipo || state.movMotivo || state.movDe || state.movAte || state.movLoja || state.movDep || state.movGrupo || state.movMarca);
+  if(!temFiltro){ box.innerHTML = `<div class="empty"><h3>Informe um filtro para listar os movimentos</h3><p class="muted">Busque por produto, escolha o tipo, o motivo, a loja, o departamento, o grupo, a marca ou um período. Para dar baixa em produtos, use o botão "Baixa produtos".</p></div>`; return; }
+  const classif = !!(state.movDep || state.movGrupo || state.movMarca);
   const list = state.movimentos.filter(m=>{
-    const p = byCod(m.prodCod);
+    if(state.movLoja && m.unidade!==state.movLoja) return false;
     if(state.movTipo && m.tipo!==state.movTipo) return false;
     if(state.movMotivo && m.motivo!==state.movMotivo) return false;
     if(state.movDe && m.data<state.movDe) return false;
     if(state.movAte && m.data>state.movAte) return false;
-    if(q && !(norm(p?p.desc:'').includes(q) || m.prodCod.includes(q))) return false;
+    const p = (q || classif) ? prodDoMov(m) : null;
+    if(classif){
+      if(!p) return false;
+      if(state.movDep && p.departamento!==state.movDep) return false;
+      if(state.movGrupo && p.grupo!==state.movGrupo) return false;
+      if(state.movMarca && p.marca!==state.movMarca) return false;
+    }
+    if(q && !(norm(p?p.desc:m.desc||'').includes(q) || m.prodCod.includes(q))) return false;
     return true;
   }).sort((a,b)=> `${b.data}T${b.hora}`.localeCompare(`${a.data}T${a.hora}`) || b.id-a.id);
   if(!list.length){ box.innerHTML = `<div class="empty"><h3>Nenhum movimento encontrado</h3><p class="muted">Ajuste os filtros informados.</p></div>`; return; }
   box.innerHTML = `<div class="tbl-scroll"><table class="tbl"><thead><tr><th>Data/Hora</th><th>Produto</th><th>Unidade</th><th>Tipo</th><th>Motivo</th><th class="num">Quantidade</th><th class="num">Estoque</th><th>Origem</th><th>Usuário</th></tr></thead><tbody>` +
     list.map(m=>{
-      const p = byCod(m.prodCod), un = p?p.un:'';
+      const p = prodDoMov(m), un = p?p.un:'';
       return `<tr style="cursor:default"><td>${fmtDate(m.data)} ${m.hora}</td>
         <td><div class="pname">${p?esc(p.desc):m.desc?esc(m.desc):'Produto removido'}</div><div class="sub">Cód. ${m.prodCod}</div></td>
         <td>${esc(unidadeNome(m.unidade))}</td>
@@ -3138,8 +3261,12 @@ $('#movTipo').addEventListener('change', e=>{ state.movTipo=e.target.value; rend
 $('#movMotivo').addEventListener('change', e=>{ state.movMotivo=e.target.value; renderMovimento(); });
 $('#movDe').addEventListener('change', e=>{ state.movDe=e.target.value; renderMovimento(); });
 $('#movAte').addEventListener('change', e=>{ state.movAte=e.target.value; renderMovimento(); });
+$('#movLoja').addEventListener('change', e=>{ state.movLoja=e.target.value; renderMovimento(); });
+$('#movDep').addEventListener('change', e=>{ state.movDep=e.target.value; fillMovClassif(); renderMovimento(); });
+$('#movGrupo').addEventListener('change', e=>{ state.movGrupo=e.target.value; renderMovimento(); });
+$('#movMarca').addEventListener('change', e=>{ state.movMarca=e.target.value; renderMovimento(); });
 $('#movLimpar').addEventListener('click', ()=>{
-  state.movQ=state.movTipo=state.movMotivo=state.movDe=state.movAte='';
+  state.movQ=state.movTipo=state.movMotivo=state.movDe=state.movAte=state.movLoja=state.movDep=state.movGrupo=state.movMarca='';
   ['movQ','movTipo','movDe','movAte'].forEach(id=>{ $('#'+id).value=''; }); fillMovMotivo(); renderMovimento();
 });
 
@@ -3749,7 +3876,10 @@ function recalcItem(it){
   it.aprovadoEm = null;   // contagem mudou: precisa ser aprovada de novo
 }
 function lancar(t,it,p,q,val,lote){
-  if(it.estoqueNaContagem==null) it.estoqueNaContagem = p ? p.est : q;
+  if(it.estoqueNaContagem==null){
+    it.estoqueNaContagem = p ? p.est : q;   // esperado: estoque do Prazo Certo (já sem as faltas de auditorias anteriores)
+    it.estoqueErpNaContagem = p ? (p.estErp!=null ? p.estErp : p.est) : q;   // estoque do RP Info, para a regra da baixa
+  }
   it.lanc = it.lanc || [];
   const reg = {id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), q, v:val||null, lote:lote||'', data:plus(0), hora:nowHM(), usuario:state.user?state.user.usuario:'', origem:'web'};
   const i = it.lanc.findIndex(l=>chaveColeta(l.v,l.lote)===chaveColeta(reg.v,reg.lote));
@@ -3772,15 +3902,22 @@ function aprovarItem(t,it){
     desc:p?p.desc:'Produto '+it.cod, un:p?p.un:'', data:plus(0), hora:nowHM(), usuario,
     esperado:it.estoqueNaContagem, contado:it.auditado, coletas:it.lanc.map(l=>({q:l.q, v:l.v, lote:l.lote})),
     preco:p?p.preco:0, precoCompra:p?p.precoCompra:0, custoCompra:p?p.custoCompra:0, substituida:false});
-  if(p && p.est!==it.auditado){
-    const ant = p.est; p.est = it.auditado;
-    addMov(it.cod,'Ajuste',r3(it.auditado-ant),it.auditado,`Auditoria #${t.id} — ${t.titulo}`,'',t.unidade);
-  }
-  if(p && p.fontes && it.lanc.some(l=>l.v)){
-    p.contagem = {data:plus(0), aud:t.id, total:it.auditado, lotes:it.lanc.map(l=>({v:l.v, lote:l.lote, q:l.q}))};
-    calcValidade(p);
-  }
-  it.aprovadoEm = plus(0); it.aprovadoPor = usuario;
+  /* Falta: a diferença entre o esperado e o contado é baixada como perda (movimento gravado no servidor; a chave evita
+     baixar de novo se a mesma aprovação for repetida). Sobra: ajuste positivo, como antes. Em qualquer caso o estoque
+     e os lotes passam a sair da contagem aprovada (aplicarAuditoriasAprovadas), também depois de sincronizar. */
+  const esperado = it.estoqueNaContagem!=null ? Number(it.estoqueNaContagem) : (p ? p.est : it.auditado);
+  const dif = r3(it.auditado - esperado);
+  if(it.estoqueErpNaContagem==null) it.estoqueErpNaContagem = p && p.estErp!=null ? p.estErp : esperado;
+  it.aprovadoEm = plus(0); it.aprovadoPor = usuario; it.baixaAud = true;
+  aplicarAuditoriasAprovadas(t.unidade, it.cod);
+  const est = p ? p.est : it.auditado, orig = `Auditoria #${t.id} — ${t.titulo}`;
+  /* Auditoria reaberta e aprovada de novo: lança só a diferença em relação ao que já foi baixado neste item. */
+  const falta = Math.max(0,-dif), jaBaixado = Number(it.baixado)||0, baixar = r3(falta - jaBaixado);
+  if(baixar>0) addMov(it.cod,'Perda',-baixar,est,orig,'Divergência de auditoria',t.unidade,
+    {chave:`aud|${t.id}|${t.unidade}|${it.cod}|${r3(falta)}`, validade:it.validade||''});
+  else if(baixar<0) addMov(it.cod,'Ajuste',-baixar,est,orig+' (recontagem)','Divergência de auditoria',t.unidade);
+  it.baixado = r3(falta);
+  if(dif>0) addMov(it.cod,'Ajuste',dif,est,orig,'',t.unidade);
 }
 $('#overlay').addEventListener('change', e=>{
   const c=e.target.closest('[data-cfg]'); if(!c) return;
@@ -3845,6 +3982,7 @@ $('#overlay').addEventListener('click', async e=>{
         state.pvBack = t.id;   // depois da pergunta, volta para os produtos vinculados
         const ok = await confirmDialog('Aprovar as contagens e concluir a auditoria?',
           `<b>${esc(t.titulo)}</b><br>${pend.length} ${pend.length===1?'contagem será aprovada e gravada':'contagens serão aprovadas e gravadas'} no histórico de divergências, e o estoque ${pend.length===1?'do produto passa':'dos produtos passa'} a ser o total contado.`
+          + `<br>Quando o contado for <b>menor</b> que o esperado, a diferença é baixada como perda e o estoque do produto não volta a subir nas próximas sincronizações com o RP Info (até uma nova auditoria aprovada).`
           + (nVal ? `<br>${nVal} ${nVal===1?'produto tem':'produtos têm'} validade contada: os lotes contados <b>substituem</b> os vencimentos anteriores desses produtos.` : '')
           + `<br>Itens pendentes não entram na aprovação.`, {focusYes:true});
         if(ok!==true) return;
@@ -4302,7 +4440,7 @@ function renderSugestoes(){
   const linhas=lista.map(s=>{
     const [cls,txt]=SG_ST[s.status]||SG_ST.Pendente, its=s.itens||[];
     const prods = its.length===1 ? esc(its[0].desc) : `${its.length} produtos<div class="sub">${its.slice(0,3).map(i=>esc(i.desc)).join(', ')}${its.length>3?'…':''}</div>`;
-    const tot = its.reduce((a,i)=>a+i.q*i.precoSugerido,0);
+    const tot = its.reduce((a,i)=>a+(i.semPrecoSugerido?0:i.q*i.precoSugerido),0);
     return `<tr style="cursor:default"><td>${s.id}</td><td>${dtHora(s.criadaEm)}</td><td>${esc(unidadeNome(s.unidade))}</td><td>${esc(s.usuarioNome||usuarioNome(s.usuario))}</td>
       <td>${prods}${s.observacao?`<div class="sub">"${esc(s.observacao)}"</div>`:''}</td><td class="num">${brl.format(tot)}</td>
       <td><span class="st ${cls}">${txt}</span>${s.rebaixeId?`<div class="sub">Rebaixe nº ${s.rebaixeId}</div>`:''}${s.resolvidaPor?`<div class="sub">${esc(usuarioNome(s.resolvidaPor))} · ${dtHora(s.resolvidaEm)}</div>`:''}</td>
@@ -4324,7 +4462,7 @@ $('#overlay').addEventListener('click', e=>{
 function verSugestao(s){
   const [cls,txt]=SG_ST[s.status]||SG_ST.Pendente;
   const linhas=(s.itens||[]).map(i=>`<tr style="cursor:default"><td><div class="pname">${esc(i.desc)}</div><div class="sub">Cód. ${esc(i.cod)}${i.lote?' · lote '+esc(i.lote):''}</div></td>
-    <td class="num">${nf.format(i.q)} ${esc(i.un)}</td><td>${fmtDate(i.validade)}</td><td class="num">${brl.format(i.precoAtual)}</td><td class="num">${brl.format(i.precoSugerido)}</td>
+    <td class="num">${nf.format(i.q)} ${esc(i.un)}</td><td>${fmtDate(i.validade)}</td><td class="num">${brl.format(i.precoAtual)}</td><td class="num">${i.semPrecoSugerido?'<span class="muted">sem sugestão</span>':brl.format(i.precoSugerido)}</td>
     <td>${i.situacao==='rebaixado'?`<span class="st st-ok">Rebaixado</span><div class="sub">${nf.format(i.qRebaixe)} ${esc(i.un)} por ${brl.format(i.precoRebaixe)} · val. ${fmtDate(i.validadeRebaixe)}</div>`:'<span class="st st-off">Não rebaixado</span>'}</td></tr>`).join('');
   openPanel(`Sugestão de rebaixe nº ${s.id}`, `<p class="muted" style="margin-top:0">${esc(unidadeNome(s.unidade))} · enviada por ${esc(s.usuarioNome||usuarioNome(s.usuario))} em ${dtHora(s.criadaEm)} · <span class="st ${cls}">${txt}</span>
       ${s.resolvidaPor?` por ${esc(usuarioNome(s.resolvidaPor))} em ${dtHora(s.resolvidaEm)}`:''}${s.rebaixeId?` · rebaixe nº ${s.rebaixeId}`:''}</p>
@@ -4342,8 +4480,8 @@ function openResolverSugestao(s){
       <td class="num">${p?estTxt(p,`${nf.format(p.est)} ${esc(p.un)}`):'<span class="muted">—</span>'}</td>
       <td><input class="input" inputmode="decimal" data-sgq="${i.n}" value="${numBr(i.q)}" aria-label="Quantidade a rebaixar de ${esc(i.desc)}"><div class="err" data-sgqe="${i.n}"></div></td>
       <td><input class="input" type="date" data-sgv="${i.n}" value="${esc(i.validade)}" min="${plus(0)}" aria-label="Validade de ${esc(i.desc)}"><div class="err" data-sgve="${i.n}"></div></td>
-      <td class="num">${brl.format(atual)}</td><td class="num">${brl.format(i.precoSugerido)}</td>
-      <td><input class="input" inputmode="decimal" data-sgp="${i.n}" value="${numBr(i.precoSugerido.toFixed(2))}" aria-label="Novo preço de ${esc(i.desc)}"></td>
+      <td class="num">${brl.format(atual)}</td><td class="num">${i.semPrecoSugerido?'<span class="muted" title="O usuário da loja não pode alterar o preço na sugestão">sem sugestão</span>':brl.format(i.precoSugerido)}</td>
+      <td><input class="input" inputmode="decimal" data-sgp="${i.n}" value="${i.semPrecoSugerido?'':numBr(i.precoSugerido.toFixed(2))}" placeholder="Definir" aria-label="Novo preço de ${esc(i.desc)}"></td>
       <td class="num" data-sgd="${i.n}"></td></tr>`;
   }).join('');
   const body = `<div class="fgrid">
@@ -4718,17 +4856,31 @@ function openUserForm(existing){
         <label class="check"><input type="checkbox" id="u-maud" ${(isEdit?u.mobileAuditoria:true)?'checked':''}>Auditorias</label>
         <label class="check"><input type="checkbox" id="u-mmarc" ${u.podeMarcar?'checked':''}>Pode marcar produto para rebaixa</label>
         <label class="check"><input type="checkbox" id="u-msug" ${(isEdit?u.mobileSugestao!==false:true)?'checked':''}>Sugestão de rebaixe</label>
+        <label class="check" style="padding-left:28px"><input type="checkbox" id="u-mpreco" ${(isEdit?u.alterarPrecoSugestao!==false:true)?'checked':''}>Alterar preço de venda na sugestão</label>
       </div>
-      <div class="msg">As operações desmarcadas aparecem bloqueadas na tela inicial do celular. Na consulta de produtos nenhum dado pode ser alterado; só a marcação para rebaixa, se liberada aqui.</div>
+      <div class="msg">As operações desmarcadas aparecem bloqueadas na tela inicial do celular. Na consulta de produtos nenhum dado pode ser alterado; só a marcação para rebaixa, se liberada aqui. Sem "Alterar preço de venda na sugestão", a sugestão vem com o preço de venda atual, sem poder mudar; o novo preço é definido por quem analisa a sugestão na web.</div>
+    </fieldset>
+    <fieldset class="fset span2"><legend>Visualização de produtos</legend>
+      <div class="msg" id="u-ver-m" style="margin-top:0"></div>
+      <div class="inline" id="u-ver" style="flex-wrap:wrap;gap:4px 24px;padding-left:4px">
+        ${VER_PRODUTO.map(([k,l])=>`<label class="check"><input type="checkbox" data-ver="${k}" ${(isEdit?u[k]!==false:true)?'checked':''}>${l}</label>`).join('')}
+      </div>
     </fieldset>
   </div>`;
   openModal(isEdit?'Editar usuário':'Novo usuário', body, isEdit?'Salvar alterações':'Cadastrar usuário');
   $('#u-unidade').addEventListener('change', e=>{ const c=$(`[data-ua="${e.target.value}"]`); if(c) c.checked=true; });
-  const updMops = ()=>{ const on=$('#u-mobile').checked; $$('#u-mops input').forEach(i=>{ i.disabled=!on; }); };
-  $('#u-mobile').addEventListener('change', updMops); updMops();
+  /* Os dados do produto só se aplicam quando o usuário visualiza produtos: tela Produtos (pelo perfil) ou consulta no celular. */
+  const updVer = ()=>{
+    const web=(PERFIL_PERMS[$('#u-perfil').value]||[]).includes('products'), cel=$('#u-mobile').checked && $('#u-mcons').checked, on=web||cel;
+    $$('#u-ver input').forEach(i=>{ i.disabled=!on; });
+    $('#u-ver-m').textContent = on ? `Ao visualizar produtos (${[web?'tela Produtos da web':'',cel?'consulta de produtos no celular':''].filter(Boolean).join(' e ')}), o usuário vê:` : 'O usuário não visualiza produtos: o perfil não tem a tela Produtos e a consulta de produtos no celular está desmarcada.';
+  };
+  const updMops = ()=>{ const on=$('#u-mobile').checked; $$('#u-mops input').forEach(i=>{ i.disabled=!on; }); $('#u-mpreco').disabled = !on || !$('#u-msug').checked; updVer(); };
+  $('#u-mobile').addEventListener('change', updMops); $('#u-msug').addEventListener('change', updMops); $('#u-mcons').addEventListener('change', updVer); updMops();
   const permsMobile = ()=>({ mobile:$('#u-mobile').checked, ativo:$('#u-ativo').checked,
-    mobileConsulta:$('#u-mcons').checked, mobileAuditoria:$('#u-maud').checked, podeMarcar:$('#u-mmarc').checked, mobileSugestao:$('#u-msug').checked });
-  $('#u-perfil').addEventListener('change', e=>{ $('#u-perfil-m').textContent = PERFIS[e.target.value] || 'Escolha o que a pessoa poderá fazer no sistema.'; });
+    mobileConsulta:$('#u-mcons').checked, mobileAuditoria:$('#u-maud').checked, podeMarcar:$('#u-mmarc').checked, mobileSugestao:$('#u-msug').checked,
+    alterarPrecoSugestao:$('#u-mpreco').checked, ...Object.fromEntries($$('#u-ver [data-ver]').map(i=>[i.dataset.ver, i.checked])) });
+  $('#u-perfil').addEventListener('change', e=>{ $('#u-perfil-m').textContent = PERFIS[e.target.value] || 'Escolha o que a pessoa poderá fazer no sistema.'; updVer(); });
   $('#mForm').addEventListener('submit', async e=>{
     e.preventDefault();
     const g=id=>$('#'+id).value.trim(), err={};
@@ -5212,9 +5364,11 @@ const VAL_TOOLS = {
     const un=valLoja(loja), o=listaDaUnidade(un).find(x=>x.cod===String(codigo));
     if(!o) return {erro:`Produto ${codigo} não encontrado na loja ${unidadeNome(un)}.`};
     const p=unitView(o,un), oc=estOculto(p), cp=l=>l?{data:l.compra?fmtDate(l.compra):null, quantidade:l.q, validade:l.v?fmtDate(l.v):null}:null;
-    return {...valResumoProduto(p), loja:unidadeNome(un), preco_compra:p.precoCompra, custo_compra:p.custoCompra, margem_pct:margemPct(p),
-      fornecedor:fornecedorNome(p.fornecedor), ultima_compra:cp(p.ult), penultima_compra:cp(p.pen),
-      valor_em_estoque: oc ? 'oculto' : Math.round(p.est*p.preco*100)/100,
+    /* Só o que o cadastro do usuário libera em "Visualização de produtos". */
+    const nv='sem permissão para ver este dado';
+    return {...valResumoProduto(p), loja:unidadeNome(un), preco_compra:podeVer('verPrecoCompra')?p.precoCompra:nv, custo_compra:podeVer('verCustoCompra')?p.custoCompra:nv, margem_pct:podeVer('verMargem')?margemPct(p):nv,
+      fornecedor:fornecedorNome(p.fornecedor), ultima_compra:podeVer('verUltimasCompras')?cp(p.ult):nv, penultima_compra:podeVer('verUltimasCompras')?cp(p.pen):nv,
+      valor_em_estoque: !podeVer('verValorEstoque') ? nv : oc ? 'oculto' : Math.round(p.est*p.preco*100)/100,
       vencimentos_por_lote: (p._lotes && !oc) ? saldoLotes(p).lotes.map(l=>({validade:l.v?fmtDate(l.v):null, lote:l.lote||null, saldo_estimado:l.saldo})) : null};
   },
   resumo_validades({loja, limite}){

@@ -36,6 +36,12 @@ function Test-PodeSugerir($U) {
     return [bool]$U['mobile']
 }
 
+# "Alterar preço de venda na sugestão" (cadastro de usuário). Usuário gravado antes da opção continua alterando.
+function Test-AlteraPrecoSugestao($U) {
+    if (@($U.Keys) -contains 'alterarPrecoSugestao') { return [bool]$U['alterarPrecoSugestao'] }
+    return $true
+}
+
 function Find-Sugestao($Doc, [int]$Id) {
     foreach ($s in $Doc.sugestoes) { if ([int]$s['id'] -eq $Id) { return $s } }
     return $null
@@ -67,6 +73,8 @@ function Invoke-RotaSugestoesMobile($Ctx, [string]$Caminho, [string]$Metodo, $U,
     $cache = if ($loja) { Get-CacheLoja ([string]$loja['cnpj']) } else { $null }
     if (-not $cache) { return Send-Json $Ctx 404 @{ erro = 'Produtos desta loja ainda não sincronizados.' } }
     $hoje = (Get-Date).ToString('yyyy-MM-dd')
+    # Sem "Alterar preço de venda na sugestão" o valor fica o preço de venda atual: quem decide na web define o novo preço.
+    $alteraPreco = Test-AlteraPrecoSugestao $U
     $itens = [System.Collections.ArrayList]::new()
     foreach ($i in @($corpo['itens'])) {
         if (-not $i) { continue }
@@ -76,15 +84,16 @@ function Invoke-RotaSugestoesMobile($Ctx, [string]$Caminho, [string]$Metodo, $U,
         $nome = [string]$p['desc']
         $q = [double]$i['q']; $preco = [math]::Round([double]$i['preco'], 2); $v = [string]$i['validade']; $lote = ([string]$i['lote']).Trim()
         $precoAtual = [double]$p['preco']
+        if (-not $alteraPreco) { $preco = [math]::Round($precoAtual, 2) }
         if (-not ($q -gt 0)) { return Send-Json $Ctx 400 @{ erro = "Quantidade inválida em $nome." } }
         if (-not ($v -match '^\d{4}-\d{2}-\d{2}$')) { return Send-Json $Ctx 400 @{ erro = "Informe a validade de $nome." } }
         if ($v -lt $hoje) { return Send-Json $Ctx 400 @{ erro = "A validade de $nome já passou: o rebaixe só vale para validade de hoje em diante." } }
-        if (-not ($preco -gt 0)) { return Send-Json $Ctx 400 @{ erro = "Informe o valor sugerido de $nome." } }
-        if ($precoAtual -gt 0 -and $preco -ge $precoAtual) { return Send-Json $Ctx 400 @{ erro = "O valor sugerido de $nome precisa ser menor que o preço atual." } }
+        if ($alteraPreco -and -not ($preco -gt 0)) { return Send-Json $Ctx 400 @{ erro = "Informe o valor sugerido de $nome." } }
+        if ($alteraPreco -and $precoAtual -gt 0 -and $preco -ge $precoAtual) { return Send-Json $Ctx 400 @{ erro = "O valor sugerido de $nome precisa ser menor que o preço atual." } }
         if ($lote.Length -gt 20) { $lote = $lote.Substring(0, 20) }
         [void]$itens.Add(@{
             n = $itens.Count + 1; cod = $cod; ean = [string]$p['ean']; desc = $nome; un = (Get-UnProduto $p)
-            q = $q; validade = $v; lote = $lote; precoSugerido = $preco
+            q = $q; validade = $v; lote = $lote; precoSugerido = $preco; semPrecoSugerido = (-not $alteraPreco)
             precoAtual = $precoAtual; custo = [double]$p['custo']; estoque = [double]$p['est']
             situacao = 'pendente'; qRebaixe = $null; precoRebaixe = $null; validadeRebaixe = ''
         })
